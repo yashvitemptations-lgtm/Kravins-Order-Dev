@@ -2641,7 +2641,7 @@ async function runPreview(){
     d.applied.forEach(a=>{
       h+=`<div style="font-size:12px;font-weight:700;margin-top:4px">${a.name}</div>`;
       a.discountLines.forEach(l=>{h+=`<div style="font-size:11px;color:var(--mut)">− ₹${l.amount.toLocaleString('en-IN')} ${l.code?'on '+schemeName(l.code)+' ×'+l.qty:''}</div>`;});
-      a.freeLines.forEach(l=>{h+=`<div style="font-size:11px;color:var(--mut)">+ ${l.qty} free × ${schemeName(l.rewardSku)} <span style="opacity:.7">(${l.rewardSku})</span></div>`;});
+      a.freeLines.forEach(l=>{h+=`<div style="font-size:11px;color:var(--mut)">+ ${l.qty} free × ${(l.rewardName||schemeName(l.rewardSku))} <span style="opacity:.7">(${l.rewardSku})</span></div>`;});
       if(a.slab&&a.slab.next)h+=`<div style="font-size:11px;color:var(--ylw)">💡 Buy ${a.slab.next.from-a.slab.value} more to reach ${a.slab.next.pct}%</div>`;
     });
     if(d.totals.discount>0)h+=`<div style="font-size:12px;font-weight:800;margin-top:8px">Net after discount: ₹${(gross-d.totals.discount).toLocaleString('en-IN')}</div>`;
@@ -2659,7 +2659,7 @@ function showSchemeResult(res){
   ev.applied.forEach(a=>{
     h+=`<div style="margin-top:8px;font-weight:700;font-size:13px">${a.name}</div>`;
     a.discountLines.forEach(l=>{h+=`<div style="font-size:12px">− ₹${l.amount.toLocaleString('en-IN')} ${l.code?'on '+schemeName(l.code):''}</div>`;});
-    a.freeLines.forEach(l=>{h+=`<div style="font-size:12px">+ ${l.qty} free × ${schemeName(l.rewardSku)} (${l.rewardSku})</div>`;});
+    a.freeLines.forEach(l=>{h+=`<div style="font-size:12px">+ ${l.qty} free × ${(l.rewardName||schemeName(l.rewardSku))} (${l.rewardSku})</div>`;});
   });
   if(diffs.length){
     h+='<div style="margin-top:12px;border:2px solid #f59e0b;border-radius:10px;padding:10px;background:rgba(245,158,11,.1)"><b>⚠️ Scheme result changed after server confirmation</b>';
