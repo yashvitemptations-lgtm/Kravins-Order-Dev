@@ -45,14 +45,15 @@ h3{font-size:13px;margin:4px 0 8px;color:#cbd5e1}
 <div id="app" style="display:none">
   <div class="hdr"><div><h1 id="who">…</h1><div class="sub" id="whoSub"></div></div><button class="btn sm" onclick="logout()" style="background:var(--s3)">Logout</button></div>
   <div style="display:flex;gap:8px;align-items:center;margin-bottom:10px"><div class="k">Month</div><input id="per" type="month" style="width:auto;margin:0;padding:7px 10px" onchange="load()"><div class="k" id="asof" style="margin-left:auto"></div></div>
+  <div style="display:flex;gap:8px;margin-bottom:10px"><button class="btn sm" id="tDash" onclick="setTab('dash')">📊 Team &amp; incentives</button><button class="btn sm" id="tLeave" onclick="setTab('leave')" style="background:var(--s3)">🗓 Leave &amp; attendance<span id="pcount"></span></button></div>
   <div id="msg" class="k" style="margin-bottom:8px"></div>
   <div id="body"></div>
 </div>
 </div>
 <script>
 const SCRIPT_URL='https://script.google.com/macros/s/AKfycbx-T8fM92q3ZevXZO46Y3syz4xGSy5TbjwF04p35dmgTdwE7araZxSbMkZA3s-26o0j/exec';
-const EXPECTED_APP_VERSION='2026.12.23-dev9';
-let ID='',PIN='',busy=false;
+const EXPECTED_APP_VERSION='2026.12.24-dev11';
+let ID='',PIN='',busy=false,TAB='dash',LV=null;
 const esc=x=>String(x==null?'':x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const rs=v=>'₹'+Number(v||0).toLocaleString('en-IN',{maximumFractionDigits:0});
 const ST={ESTIMATED:['Estimated','#60a5fa'],VERIFIED:['Verified','#22c55e'],SUBMITTED:['Submitted','#eab308'],APPROVED:['Approved','#22c55e'],HELD:['Held','#f97316'],PAYABLE:['Payable','#22c55e'],PAID:['Paid','#22c55e'],REJECTED:['Rejected','#ef4444'],REVERSED:['Reversed','#ef4444']};
@@ -70,8 +71,9 @@ async function doLogin(){
     const t=new Date(Date.now()+330*60000);document.getElementById('per').value=t.toISOString().slice(0,7);load();
   }catch(x){e.textContent='No connection - please try again';}
 }
-function logout(){ID='';PIN='';document.getElementById('app').style.display='none';document.getElementById('login').style.display='block';document.getElementById('body').innerHTML='';}
-async function load(){
+function logout(){ID='';PIN='';TAB='dash';LV=null;document.getElementById('app').style.display='none';document.getElementById('login').style.display='block';document.getElementById('body').innerHTML='';}
+function load(){return TAB==='leave'?loadLeave():loadDash();}
+async function loadDash(){
   if(busy)return;busy=true;const m=document.getElementById('msg');m.textContent='Loading… (this can take a few seconds)';
   try{const d=await post({action:'mgrDashboard',entityId:ID,pin:PIN,period:document.getElementById('per').value});
     if(!d.ok){m.textContent='⚠️ '+(d.error||'Could not load');busy=false;return;}
@@ -110,6 +112,42 @@ function render(d){
     <div class="k" style="margin-top:6px">${esc(d.note)}</div>`;
   document.getElementById('body').innerHTML=h;
 }
+
+function setTab(t){TAB=t;document.getElementById('tDash').style.background=t==='dash'?'var(--acc)':'var(--s3)';document.getElementById('tLeave').style.background=t==='leave'?'var(--acc)':'var(--s3)';document.getElementById('body').innerHTML='';document.getElementById('msg').textContent='';load();}
+const STL={PENDING_MGR:['Waiting for you','#eab308'],PENDING_HR:['Waiting for HR','#eab308'],APPROVED:['Approved','#22c55e'],REJECTED:['Rejected','#ef4444'],CANCELLED:['Cancelled','#7c8aa5']};
+const TD={P:['Present','#22c55e'],PC:['Present (corrected)','#22c55e'],A:['Absent','#ef4444'],L:['On leave','#60a5fa'],HL:['Half leave','#60a5fa'],H:['Holiday','#a855f7'],WO:['Weekly off','#7c8aa5'],HD:['Half day','#22c55e'],TODAY:['No visit yet','#eab308'],FUT:['–','#7c8aa5'],NA:['–','#7c8aa5']};
+async function loadLeave(){
+  if(busy)return;busy=true;const m=document.getElementById('msg');m.className='k';m.textContent='Loading… (this can take a few seconds)';
+  try{const d=await post({action:'mgrAttList',entityId:ID,pin:PIN,month:document.getElementById('per').value});
+    if(!d.ok){m.className='err';m.textContent='⚠️ '+(d.error||'Could not load');busy=false;return;}
+    m.textContent='';LV=d;renderLeave();
+  }catch(x){m.className='err';m.textContent='⚠️ No connection - tap the month to retry';}
+  busy=false;
+}
+function renderLeave(){
+  const d=LV,pl=d.pendingLeave||[],pc=d.pendingCorr||[];
+  document.getElementById('pcount').textContent=(pl.length+pc.length)?' ('+(pl.length+pc.length)+')':'';
+  let h=`<h3>⏳ Waiting for your decision</h3>`;
+  const card=(kind,id,title,sub,reason)=>`<div class="card"><div style="font-weight:800">${title}</div><div class="k">${sub}</div><div style="margin:6px 0;font-size:13px">${esc(reason)}</div>
+    <input id="n_${esc(id)}" placeholder="Note (needed if you reject)" style="margin-bottom:6px"><div style="display:flex;gap:8px"><button class="btn sm" data-x="dec" data-v="${kind}|${esc(id)}|approve">✔ Approve</button><button class="btn sm" data-x="dec" data-v="${kind}|${esc(id)}|reject" style="background:#7f1d1d">✖ Reject</button></div></div>`;
+  pl.forEach(r=>h+=card('LEAVE',r.reqId,esc(r.name)+' · '+esc(r.code),esc(r.from)+(r.to!==r.from?' to '+esc(r.to):'')+' · '+r.days+' day'+(r.days===1?'':'s')+(r.half?' (half)':''),r.reason));
+  pc.forEach(r=>h+=card('CORR',r.corrId,esc(r.name)+' · attendance correction',esc(r.date)+' → '+(r.type==='HALF'?'half day':'present'),r.reason));
+  if(!pl.length&&!pc.length)h+=`<div class="card k">Nothing is waiting for you.</div>`;
+  h+=`<h3>👥 Your team · ${esc(d.month)}</h3><div class="card" style="padding:6px 10px"><table><tr><th>Name</th><th>Today</th><th class="n">Present</th><th class="n">Leave</th><th class="n">Absent</th></tr>`
+    +(d.team.length?d.team.map(t=>{const td=t.today?(TD[t.today.code]||[t.today.label,'#7c8aa5']):['–','#7c8aa5'];return `<tr><td>${esc(t.name)}</td><td style="color:${td[1]}">${esc(td[0])}${t.today&&t.today.first?' <span class="k">'+esc(String(t.today.first).slice(0,5))+'</span>':''}</td><td class="n">${t.summary.present}</td><td class="n">${t.summary.paidLeave+t.summary.unpaidLeave}</td><td class="n">${t.summary.absent}</td></tr>`;}).join(''):'<tr><td colspan="5" class="k">Nobody reports to you in the HR list yet.</td></tr>')+`</table></div>`;
+  h+=`<h3>🕘 Recent decisions</h3><div class="card" style="padding:6px 10px">`;
+  const rc=d.recentLeave||[];h+=rc.length?rc.map(r=>{const sx=STL[r.status]||[r.status,'#7c8aa5'];return `<div style="padding:7px 0;border-bottom:1px solid var(--bdr);display:flex;justify-content:space-between;gap:8px"><div><b>${esc(r.name)}</b> · ${esc(r.code)} ${esc(r.from)}${r.to!==r.from?' to '+esc(r.to):''}<div class="k">${esc(r.reason)}</div></div><span class="chip" style="color:${sx[1]};border-color:${sx[1]}">${esc(sx[0])}</span></div>`;}).join(''):'<div class="k" style="padding:6px 0">None yet.</div>';
+  h+=`</div><div class="k" style="margin-top:6px">After you approve, HR gives the final approval. Your own leave is requested on the "My Attendance &amp; Leave" page.</div>`;
+  document.getElementById('body').innerHTML=h;
+}
+document.addEventListener('click',async e=>{
+  const t=e.target.closest('[data-x="dec"]');if(!t||busy)return;const p=t.dataset.v.split('|'),m=document.getElementById('msg'),noteEl=document.getElementById('n_'+p[1]);
+  busy=true;m.className='k';m.textContent='Saving…';
+  try{const d=await post({action:'mgrAttDecide',entityId:ID,pin:PIN,kind:p[0],id:p[1],decision:p[2],note:noteEl?noteEl.value.trim():''});
+    busy=false;if(!d.ok){m.className='err';m.textContent='⚠️ '+(d.error||'Not done');return;}
+    await loadLeave();m.className='k';m.textContent='✓ '+(d.message||'Done');
+  }catch(x){busy=false;m.className='err';m.textContent='⚠️ No connection - please try again';}
+});
 async function checkAppVersion(){
   try{const r=await fetch(SCRIPT_URL+'?action=version&t='+Date.now());const d=await r.json();let b=document.getElementById('ver');
     if(d&&d.version&&d.version!==EXPECTED_APP_VERSION){if(!b){b=document.createElement('div');b.id='ver';document.body.insertBefore(b,document.body.firstChild.nextSibling);}
