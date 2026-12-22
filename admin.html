@@ -5251,7 +5251,7 @@ async function loadAudit(){
 
 
 // ═══ VERSION CHECK (non-blocking banner) ═══
-const EXPECTED_APP_VERSION='2026.12.25-dev14';
+const EXPECTED_APP_VERSION='2026.12.26-dev15';
 async function checkAppVersion(){
   try{
     const r=await fetch(SCRIPT_URL+'?action=version&t='+Date.now());const d=await r.json();

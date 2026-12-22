@@ -64,7 +64,8 @@ async function pyDetail(id){
    +'<div><div class="k">Present / paid leave</div><div class="v">'+fmt(x.att.summary.present)+' / '+fmt(x.att.summary.paidLeave)+'</div></div></div>';
   if(x.exceptions.length)h+='<h3>Checks</h3>'+x.exceptions.map(e=>'<div class="'+(e.sev==='CRITICAL'?'':'k')+'" style="'+(e.sev==='CRITICAL'?'color:#fca5a5;font-size:12.5px':'')+'">'+(e.sev==='CRITICAL'?'⛔ ':e.sev==='WARN'?'⚠ ':'ℹ ')+esc(e.msg)+'</div>').join('');
   h+='<h3>Pay</h3><div class="tw"><table><tr><th>Item</th><th class="n">Full month</th><th class="n">This month</th></tr>'
-   +x.lines.map(c=>'<tr><td>'+esc(c.name)+(c.flag?' <span class="k">('+(c.flag==='INCENTIVE'?'incentive - not linked yet':'manual - use a one-off item')+')</span>':'')+'</td><td class="n">'+fmt(c.full)+'</td><td class="n">'+fmt(c.amount)+'</td></tr>').join('')
+   +x.lines.map(c=>'<tr><td>'+esc(c.name)+(c.flag?' <span class="k">('+(c.flag==='INCENTIVE'?'no approved incentive this month':'manual - use a one-off item')+')</span>':'')+'</td><td class="n">'+fmt(c.full)+'</td><td class="n">'+fmt(c.amount)+'</td></tr>').join('')
+   +(x.incentives||[]).map(i=>'<tr><td class="k">&nbsp;&nbsp;↳ incentive '+esc(i.code)+' · '+esc(i.period)+' <span class="k">('+esc(i.status.toLowerCase())+')</span></td><td></td><td class="n k">'+fmt(i.amount)+'</td></tr>').join('')
    +x.items.map(i=>'<tr><td>'+esc(i.name)+' <span class="k">('+esc(i.itemId)+')</span></td><td></td><td class="n">'+(i.kind==='ADD'?'+':'−')+fmt(i.amount)+'</td></tr>').join('')
    +x.loans.map(i=>'<tr><td>'+esc(i.type==='ADVANCE'?'Advance':'Loan')+' recovery '+esc(i.loanId)+' <span class="k">(balance before '+fmt(i.balance)+(i.override?', '+esc(i.override.toLowerCase()):'')+')</span></td><td></td><td class="n">−'+fmt(i.amount)+'</td></tr>').join('')
    +'<tr><td><b>Gross</b></td><td></td><td class="n"><b>'+fmt(l.gross)+'</b></td></tr><tr><td><b>Deductions</b></td><td></td><td class="n"><b>'+fmt(l.deductions)+'</b></td></tr><tr><td><b>Net pay</b></td><td></td><td class="n"><b>'+fmt(l.net)+'</b></td></tr></table></div>';
@@ -133,6 +134,8 @@ function pySet(){
    +'<div><label>Fixed days (used only by FIXED)</label><input id="ps_fixed" type="number" value="'+esc(s.fixedDays)+'"></div>'
    +'<div><label>Absent days</label>'+sel('ps_rule',PY.cfg.rules,s.rule)+'<div class="k">LIST_ONLY = never deducted until HR marks them · AUTO = every absent day deducted · ALLOWANCE = first few days free</div></div>'
    +'<div><label>Free absent days a month (ALLOWANCE only)</label><input id="ps_allow" type="number" value="'+esc(s.allow)+'"></div>'
+   +'<div><label>Incentives</label>'+sel('ps_incm',['PAYROLL','SEPARATE'],s.incMode)+'<div class="k">PAYROLL = approved incentive is added to the salary and marked Paid when the salary is fully paid · SEPARATE = paid outside payroll</div></div>'
+   +'<div><label>Which incentive results are taken</label>'+sel('ps_incs',['APPROVED,PAYABLE','APPROVED','PAYABLE'],s.incStatuses)+'<div class="k">Only results whose period has ended by the payroll month, and only once</div></div>'
    +'<div><label>A different person must approve what was submitted</label>'+sel('ps_sep',['N','Y'],s.separateApprover?'Y':'N')+'</div>'
    +'<div><label>Company name on payslips</label><input id="ps_co" value="'+esc(s.companyName)+'"></div><div><label>Company address on payslips</label><input id="ps_ad" value="'+esc(s.companyAddress)+'"></div>'
    +'<div><label>Day basis for particular people (JSON)</label><input id="ps_ov" value="'+esc(JSON.stringify(s.overrides))+'"><div class="k">Example: {"E001":"CALENDAR"}</div></div></div>'
@@ -165,6 +168,6 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-p]')
   else if(x==='lnadj'){const p=v.split('|');const d=await call({action:'hrLoanAdjust',loanId:p[0],mode:p[1],month:gv('ln_adjm'),amount:Number(gv('ln_adja')),reason:gv('ln_adjr')});if(d)pyLoans();}
   else if(x==='itsave'){const d=await call({action:'hrPayItemSave',empId:gv('it_emp'),month:PY.month,kind:gv('it_kind'),name:gv('it_name'),amount:Number(gv('it_amt')),reason:gv('it_reason')});if(d)pyItems();}
   else if(x==='itdec'){const p=v.split('|');const d=await call({action:'hrPayItemDecide',itemId:p[0],decision:p[1],note:gv('it_note')});if(d)pyItems();}
-  else if(x==='psave'){let ok=true;for(const k of [['PAY_DAY_BASIS','ps_basis'],['PAY_FIXED_DAYS','ps_fixed'],['PAY_ABSENT_RULE','ps_rule'],['PAY_ABSENT_ALLOW','ps_allow'],['PAY_SEPARATE_APPROVER','ps_sep'],['COMPANY_NAME','ps_co'],['COMPANY_ADDRESS','ps_ad'],['PAY_BASIS_OVERRIDES','ps_ov']]){const d=await call({action:'hrPaySetting',key:k[0],value:gv(k[1])},false);if(!d){ok=false;break;}}
+  else if(x==='psave'){let ok=true;for(const k of [['PAY_DAY_BASIS','ps_basis'],['PAY_FIXED_DAYS','ps_fixed'],['PAY_ABSENT_RULE','ps_rule'],['PAY_ABSENT_ALLOW','ps_allow'],['PAY_SEPARATE_APPROVER','ps_sep'],['PAY_INCENTIVE_MODE','ps_incm'],['PAY_INCENTIVE_STATUSES','ps_incs'],['COMPANY_NAME','ps_co'],['COMPANY_ADDRESS','ps_ad'],['PAY_BASIS_OVERRIDES','ps_ov']]){const d=await call({action:'hrPaySetting',key:k[0],value:gv(k[1])},false);if(!d){ok=false;break;}}
     if(ok){msg('Payroll rules saved. Recalculate the month to use them.');PY.cfg=null;pyLoad();}}
 });
