@@ -288,6 +288,7 @@ select.finp{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3
     <div class="tab"     onclick="goTab('import')">📥 Import</div>
     <div class="tab"     onclick="goTab('allocate')">🗂️ Allocate</div>
     <div class="tab"     onclick="goTab('schemes')">🎁 Schemes</div>
+    <div class="tab"     onclick="goTab('structure')">🏢 Structure</div>
   </div>
 </div>
 
@@ -1048,6 +1049,33 @@ select.finp{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3
 
 </div>
 
+
+<!-- ══ STRUCTURE (org chart, territories) — DEV ══ -->
+<div class="page" id="pg-structure">
+  <div style="padding:12px">
+    <div id="orgPinBox" style="display:none;background:var(--s2);border:1px solid var(--bdr);border-radius:10px;padding:12px;margin-bottom:10px">
+      <div style="font-size:12px;font-weight:700;margin-bottom:6px">Admin PIN needed for Structure</div>
+      <input id="orgPin" type="password" autocomplete="off" placeholder="Admin PIN" style="padding:8px;border-radius:8px;border:1px solid var(--bdr);background:var(--bg);color:var(--txt)">
+      <button class="sbtn pri" onclick="orgPinSet()">Open</button>
+    </div>
+    <div id="orgBody" style="display:none">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px">
+        <label style="font-size:11px">Your name <input id="orgActor" style="padding:6px;border-radius:7px;border:1px solid var(--bdr);background:var(--bg);color:var(--txt);width:120px"></label>
+        <label style="font-size:11px">Show structure as on <input id="orgAsOn" type="date" onchange="orgRender()" style="padding:6px;border-radius:7px;border:1px solid var(--bdr);background:var(--bg);color:var(--txt)"></label>
+        <button class="sbtn" onclick="orgLoad()">↻ Refresh</button>
+        <button class="sbtn grn" onclick="orgImport()">⬇ Link existing salesmen &amp; distributors</button>
+      </div>
+      <div style="display:flex;gap:6px;margin-bottom:8px">
+        <button class="sbtn pri" id="orgT-people" onclick="orgSub('people')">People</button>
+        <button class="sbtn" id="orgT-levels" onclick="orgSub('levels')">Levels</button>
+        <button class="sbtn" id="orgT-geo" onclick="orgSub('geo')">Territories</button>
+      </div>
+      <div id="orgMsg" style="font-size:12px;margin:6px 0"></div>
+      <div id="orgView"></div>
+    </div>
+  </div>
+</div>
+
 <!-- ══ ALLOCATE PARTIES ══ -->
 <div class="page" id="pg-schemes">
   <style>
@@ -1437,7 +1465,7 @@ function toast(msg,type='ok'){
 // NAVIGATION — original 5 tabs + 2 new master tabs
 // ═══════════════════════════════════════════════════════
 function goTab(tab){
-  const tabNames=['overview','salesmen','distributors','orders','parties','smmaster','distmaster','products','access','import','allocate','visits','schemes'];
+  const tabNames=['overview','salesmen','distributors','orders','parties','smmaster','distmaster','products','access','import','allocate','visits','schemes','structure'];
   document.querySelectorAll('.tab').forEach((t,i)=>t.classList.toggle('on',tabNames[i]===tab));
   document.querySelectorAll('.page').forEach(p=>p.classList.remove('on'));
   const pg=document.getElementById('pg-'+tab);
@@ -1454,6 +1482,7 @@ function goTab(tab){
   if(tab==='import') renderImportTab();
   if(tab==='allocate') renderAllocateTab();
   if(tab==='schemes') renderSchemesAdmin();
+  if(tab==='structure') orgOpen();
   window.scrollTo({top:0});
 }
 
@@ -4363,6 +4392,165 @@ function openVisitPartyDetail(partyId){
 
 // ═══ SCHEMES (DEV) ═══════════════════════════════════════════════════
 const SCH={list:null,prods:null,editing:null,sub:'list',makerChecker:false};
+// ═════════ STRUCTURE TAB (DEV) — everything here is data-driven; levels/people/territories are rows in the sheet ═════════
+const ORG={d:null,sub:'people',open:null};
+function oE(t){return String(t==null?'':t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function oActor(){const v=(document.getElementById('orgActor')||{}).value||'';const n=v.trim();try{if(n)localStorage.setItem('kravins_admin_name',n);}catch(e){}return n;}
+async function oCall(body){
+  let d=null;
+  for(let a=0;a<3;a++){try{const r=await fetch(SCRIPT_URL,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(Object.assign({pin:window._apin},body))});d=await r.json();}catch(e){d=null;} if(d&&!d.retry)break; await new Promise(r=>setTimeout(r,2500*(a+1)));}
+  if(!d)return {ok:false,error:'No connection - nothing was changed'};
+  if(d.ok===false&&/admin PIN/i.test(d.error||'')){window._apin='';orgOpen();}
+  return d;
+}
+function orgMsg(t,good){const m=document.getElementById('orgMsg');m.style.color=good?'var(--grn)':'#f87171';m.textContent=t||'';}
+function orgPinSet(){const v=document.getElementById('orgPin').value.trim();if(!v)return;window._apin=v;orgOpen();}
+function orgOpen(){
+  const has=!!window._apin;
+  document.getElementById('orgPinBox').style.display=has?'none':'block';
+  document.getElementById('orgBody').style.display=has?'block':'none';
+  if(!has)return;
+  const a=document.getElementById('orgActor');if(!a.value){try{a.value=localStorage.getItem('kravins_admin_name')||'';}catch(e){}}
+  const o=document.getElementById('orgAsOn');if(!o.value)o.value=new Date().toISOString().slice(0,10);
+  orgLoad();
+}
+async function orgLoad(){
+  orgMsg('Loading...',true);
+  const d=await oCall({action:'orgGet'});
+  if(!d.ok){orgMsg(d.error||'Could not load',false);document.getElementById('orgView').innerHTML='';return;}
+  ORG.d=d;orgMsg('',true);orgRender();
+}
+function orgSub(k){ORG.sub=k;['people','levels','geo'].forEach(x=>document.getElementById('orgT-'+x).classList.toggle('pri',x===k));orgRender();}
+function oAct(r,on){return r.from<=on&&(!r.to||on<=r.to);}
+function oLevel(c){return (ORG.d.levels||[]).find(l=>l.code===c)||{name:c,rank:99};}
+function orgRender(){
+  if(!ORG.d)return;
+  const on=document.getElementById('orgAsOn').value;
+  const v=document.getElementById('orgView');
+  if(ORG.sub==='people'){v.innerHTML=orgPeople(on);orgFillParent();}
+  else if(ORG.sub==='levels')v.innerHTML=orgLevels();
+  else v.innerHTML=orgGeo(on);
+}
+function orgOptions(on,levelCode,selId){
+  const lv=oLevel(levelCode),allowed=String(lv.parents||'').split(',').filter(Boolean);
+  const list=ORG.d.rows.filter(r=>oAct(r,on)&&allowed.indexOf(r.levelCode)>=0);
+  return '<option value="">(no manager)</option>'+list.map(r=>'<option value="'+oE(r.entityId)+'"'+(r.entityId===selId?' selected':'')+'>'+oE(r.name)+' - '+oE(oLevel(r.levelCode).name)+'</option>').join('');
+}
+function orgPeople(on){
+  const rows=ORG.d.rows.filter(r=>oAct(r,on));
+  const kids={};rows.forEach(r=>{(kids[r.parentId||'']=kids[r.parentId||'']||[]).push(r);});
+  const ids={};rows.forEach(r=>ids[r.entityId]=1);
+  const roots=rows.filter(r=>!r.parentId||!ids[r.parentId]);
+  function node(r,depth){
+    const lv=oLevel(r.levelCode),c=(kids[r.entityId]||[]);
+    return '<div style="margin-left:'+(depth*16)+'px;border-left:2px solid var(--bdr);padding:4px 8px;margin-top:3px">'
+     +'<b>'+oE(r.name)+'</b> <span style="font-size:10.5px;opacity:.7">'+oE(lv.name)+' · '+oE(r.entityId)+(r.linkType?' · linked':'')+' · since '+oE(r.from)+'</span> '
+     +'<button class="sbtn" onclick="orgMoveForm(\''+oE(r.entityId)+'\')">Move / promote</button> '
+     +'<button class="sbtn" onclick="orgEndForm(\''+oE(r.entityId)+'\')">End</button>'
+     +'<div id="orgF-'+oE(r.entityId)+'"></div></div>'+c.map(x=>node(x,depth+1)).join('');
+  }
+  const unmanaged=roots.filter(r=>oLevel(r.levelCode).requireParent!==true);
+  const tree=roots.length?roots.sort((a,b)=>oLevel(a.levelCode).rank-oLevel(b.levelCode).rank).map(r=>node(r,0)).join(''):'<div style="opacity:.7;padding:8px">No people yet. Use "Link existing salesmen &amp; distributors", then add managers below.</div>';
+  const lvOpts=(ORG.d.levels||[]).filter(l=>l.active).map(l=>'<option value="'+oE(l.code)+'">'+oE(l.name)+' ('+oE(l.track.toLowerCase())+')</option>').join('');
+  return '<div style="font-size:11px;opacity:.7;margin-bottom:6px">Showing who reported to whom on <b>'+oE(on)+'</b>. Change the date to see any past or future day.</div>'+tree
+   +'<div style="margin-top:12px;border-top:1px solid var(--bdr);padding-top:10px"><b style="font-size:12px">Add a person / company</b>'
+   +'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">'
+   +'<input id="orgN" placeholder="Name" style="padding:7px;border-radius:7px;border:1px solid var(--bdr);background:var(--bg);color:var(--txt)">'
+   +'<select id="orgL" onchange="orgFillParent()" style="padding:7px;border-radius:7px;border:1px solid var(--bdr);background:var(--bg);color:var(--txt)">'+lvOpts+'</select>'
+   +'<select id="orgP" style="padding:7px;border-radius:7px;border:1px solid var(--bdr);background:var(--bg);color:var(--txt)"></select>'
+   +'<input id="orgFrom" type="date" value="'+oE(on)+'" style="padding:7px;border-radius:7px;border:1px solid var(--bdr);background:var(--bg);color:var(--txt)">'
+   +'<button class="sbtn pri" onclick="orgAdd()">Add</button></div></div>';
+}
+function orgFillParent(){const l=document.getElementById('orgL'),p=document.getElementById('orgP');if(!l||!p)return;p.innerHTML=orgOptions(document.getElementById('orgAsOn').value,l.value,'');}
+setTimeout(()=>{},0);
+async function orgAdd(){
+  const a=oActor();if(!a){orgMsg('Please type your name at the top first',false);return;}
+  const e={name:document.getElementById('orgN').value.trim(),levelCode:document.getElementById('orgL').value,parentId:document.getElementById('orgP').value,from:document.getElementById('orgFrom').value};
+  const d=await oCall({action:'orgAddEntity',actor:a,entity:e});
+  if(!d.ok){orgMsg(d.error,false);return;}orgMsg(d.message,true);orgLoad();
+}
+function orgMoveForm(id){
+  const on=document.getElementById('orgAsOn').value,r=ORG.d.rows.find(x=>x.entityId===id&&oAct(x,on));if(!r)return;
+  const lvOpts=(ORG.d.levels||[]).filter(l=>l.active).map(l=>'<option value="'+oE(l.code)+'"'+(l.code===r.levelCode?' selected':'')+'>'+oE(l.name)+'</option>').join('');
+  document.getElementById('orgF-'+id).innerHTML='<div style="background:var(--s2);border-radius:8px;padding:8px;margin-top:6px;display:flex;gap:6px;flex-wrap:wrap;align-items:center">'
+   +'<span style="font-size:11px">New level</span><select id="orgML-'+id+'" onchange="orgMoveParents(\''+id+'\')" style="padding:6px;border-radius:7px;border:1px solid var(--bdr);background:var(--bg);color:var(--txt)">'+lvOpts+'</select>'
+   +'<span style="font-size:11px">Reports to</span><select id="orgMP-'+id+'" style="padding:6px;border-radius:7px;border:1px solid var(--bdr);background:var(--bg);color:var(--txt)">'+orgOptions(on,r.levelCode,r.parentId)+'</select>'
+   +'<span style="font-size:11px">From</span><input id="orgMD-'+id+'" type="date" value="'+oE(on)+'" style="padding:6px;border-radius:7px;border:1px solid var(--bdr);background:var(--bg);color:var(--txt)">'
+   +'<button class="sbtn pri" onclick="orgMove(\''+id+'\')">Save change</button></div>';
+}
+function orgMoveParents(id){const on=document.getElementById('orgAsOn').value;document.getElementById('orgMP-'+id).innerHTML=orgOptions(on,document.getElementById('orgML-'+id).value,'');}
+async function orgMove(id){
+  const a=oActor();if(!a){orgMsg('Please type your name at the top first',false);return;}
+  const d=await oCall({action:'orgMoveEntity',actor:a,entityId:id,from:document.getElementById('orgMD-'+id).value,changes:{levelCode:document.getElementById('orgML-'+id).value,parentId:document.getElementById('orgMP-'+id).value}});
+  if(!d.ok){orgMsg(d.error,false);return;}orgMsg(d.message,true);orgLoad();
+}
+function orgEndForm(id){
+  const on=document.getElementById('orgAsOn').value;
+  document.getElementById('orgF-'+id).innerHTML='<div style="background:var(--s2);border-radius:8px;padding:8px;margin-top:6px;display:flex;gap:6px;align-items:center;flex-wrap:wrap"><span style="font-size:11px">Last working day</span><input id="orgED-'+id+'" type="date" value="'+oE(on)+'" style="padding:6px;border-radius:7px;border:1px solid var(--bdr);background:var(--bg);color:var(--txt)"><button class="sbtn" onclick="orgEnd(\''+id+'\')">Confirm end</button></div>';
+}
+async function orgEnd(id){
+  const a=oActor();if(!a){orgMsg('Please type your name at the top first',false);return;}
+  const d=await oCall({action:'orgEndEntity',actor:a,entityId:id,lastDay:document.getElementById('orgED-'+id).value});
+  if(!d.ok){orgMsg(d.error,false);return;}
+  orgMsg(d.message+((d.directReportsToReassign||[]).length?'. Please move their direct reports: '+d.directReportsToReassign.join(', '):''),true);orgLoad();
+}
+async function orgImport(){
+  const a=oActor()||'admin';orgMsg('Linking...',true);
+  const d=await oCall({action:'orgImportExisting',actor:a,from:document.getElementById('orgAsOn').value});
+  if(!d.ok){orgMsg(d.error,false);return;}orgMsg('Linked '+(d.added||[]).length+' new: '+(d.added||[]).join(', '),true);orgLoad();
+}
+function orgLevels(){
+  const L=(ORG.d.levels||[]).slice().sort((a,b)=>a.track.localeCompare(b.track)||a.rank-b.rank);
+  return '<div style="font-size:11px;opacity:.7;margin-bottom:6px">Levels are just rows. Add or rename any level here - no software change needed. "Reports to" lists which levels can be the boss of this level.</div>'
+   +'<table style="width:100%;font-size:12px;border-collapse:collapse"><tr style="text-align:left;opacity:.7"><th>Code</th><th>Name</th><th>Order</th><th>Ladder</th><th>Reports to</th><th>Active</th></tr>'
+   +L.map(l=>'<tr style="border-top:1px solid var(--bdr)"><td>'+oE(l.code)+'</td><td>'+oE(l.name)+'</td><td>'+l.rank+'</td><td>'+oE(l.track)+'</td><td>'+oE(l.parents||'(top)')+'</td><td>'+(l.active?'Yes':'No')+'</td></tr>').join('')+'</table>'
+   +'<div style="margin-top:12px;border-top:1px solid var(--bdr);padding-top:10px"><b style="font-size:12px">Add or change a level</b><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">'
+   +'<input id="orgLC" placeholder="Code e.g. ZM" style="width:80px;padding:7px;border-radius:7px;border:1px solid var(--bdr);background:var(--bg);color:var(--txt)">'
+   +'<input id="orgLN" placeholder="Name e.g. Zonal Manager" style="padding:7px;border-radius:7px;border:1px solid var(--bdr);background:var(--bg);color:var(--txt)">'
+   +'<input id="orgLR" type="number" placeholder="Order" style="width:70px;padding:7px;border-radius:7px;border:1px solid var(--bdr);background:var(--bg);color:var(--txt)">'
+   +'<select id="orgLT" style="padding:7px;border-radius:7px;border:1px solid var(--bdr);background:var(--bg);color:var(--txt)"><option>SALES</option><option>DISTRIBUTION</option></select>'
+   +'<input id="orgLP" placeholder="Reports to (codes, comma separated)" style="padding:7px;border-radius:7px;border:1px solid var(--bdr);background:var(--bg);color:var(--txt)">'
+   +'<button class="sbtn pri" onclick="orgSaveLevel()">Save level</button></div></div>';
+}
+async function orgSaveLevel(){
+  const a=oActor();if(!a){orgMsg('Please type your name at the top first',false);return;}
+  const l={code:document.getElementById('orgLC').value,name:document.getElementById('orgLN').value,rank:document.getElementById('orgLR').value,track:document.getElementById('orgLT').value,parents:document.getElementById('orgLP').value};
+  const d=await oCall({action:'orgSaveLevel',actor:a,level:l});
+  if(!d.ok){orgMsg(d.error,false);return;}orgMsg(d.message,true);orgLoad();
+}
+function orgGeo(on){
+  const G=ORG.d.geo.filter(g=>oAct(g,on)||(!g.to)),kids={};G.forEach(g=>{(kids[g.parentId||'']=kids[g.parentId||'']||[]).push(g);});
+  const lvName=c=>{const l=(ORG.d.geoLevels||[]).find(x=>x.code===c);return l?l.name:c;};
+  function cover(g){return ORG.d.coverage.filter(c=>c.geoId===g.geoId&&c.from<=on&&(!c.to||on<=c.to)).map(c=>{const p=ORG.d.rows.find(r=>r.entityId===c.entityId&&oAct(r,on));return oE(p?p.name:c.entityId)+' '+c.share+'%';}).join(', ');}
+  function node(g,d){return '<div style="margin-left:'+(d*16)+'px;border-left:2px solid var(--bdr);padding:3px 8px;margin-top:3px"><b>'+oE(g.name)+'</b> <span style="font-size:10.5px;opacity:.7">'+oE(lvName(g.levelCode))+' · '+oE(g.geoId)+'</span>'+(cover(g)?' <span style="font-size:11px;color:var(--a2)">👤 '+cover(g)+'</span>':'')+'</div>'+(kids[g.geoId]||[]).map(x=>node(x,d+1)).join('');}
+  const roots=G.filter(g=>!g.parentId);
+  const gl=(ORG.d.geoLevels||[]).filter(l=>l.active).map(l=>'<option value="'+oE(l.code)+'">'+oE(l.name)+'</option>').join('');
+  const gp=G.map(g=>'<option value="'+oE(g.geoId)+'">'+oE(g.name)+' ('+oE(lvName(g.levelCode))+')</option>').join('');
+  const people=ORG.d.rows.filter(r=>oAct(r,on)).map(r=>'<option value="'+oE(r.entityId)+'">'+oE(r.name)+' - '+oE(oLevel(r.levelCode).name)+'</option>').join('');
+  return (roots.length?roots.map(g=>node(g,0)).join(''):'<div style="opacity:.7;padding:8px">No territories yet. Add a Region first.</div>')
+   +'<div style="margin-top:12px;border-top:1px solid var(--bdr);padding-top:10px"><b style="font-size:12px">Add a territory</b><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">'
+   +'<input id="orgGN" placeholder="Name" style="padding:7px;border-radius:7px;border:1px solid var(--bdr);background:var(--bg);color:var(--txt)">'
+   +'<select id="orgGL" style="padding:7px;border-radius:7px;border:1px solid var(--bdr);background:var(--bg);color:var(--txt)">'+gl+'</select>'
+   +'<select id="orgGP" style="padding:7px;border-radius:7px;border:1px solid var(--bdr);background:var(--bg);color:var(--txt)"><option value="">(top level)</option>'+gp+'</select>'
+   +'<button class="sbtn pri" onclick="orgAddGeo()">Add</button></div></div>'
+   +'<div style="margin-top:12px;border-top:1px solid var(--bdr);padding-top:10px"><b style="font-size:12px">Give a territory to a person (shares can be split, max 100%)</b><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">'
+   +'<select id="orgCE" style="padding:7px;border-radius:7px;border:1px solid var(--bdr);background:var(--bg);color:var(--txt)">'+people+'</select>'
+   +'<select id="orgCG" style="padding:7px;border-radius:7px;border:1px solid var(--bdr);background:var(--bg);color:var(--txt)">'+gp+'</select>'
+   +'<input id="orgCS" type="number" value="100" style="width:70px;padding:7px;border-radius:7px;border:1px solid var(--bdr);background:var(--bg);color:var(--txt)"><span style="font-size:11px">% from</span>'
+   +'<input id="orgCF" type="date" value="'+oE(on)+'" style="padding:7px;border-radius:7px;border:1px solid var(--bdr);background:var(--bg);color:var(--txt)">'
+   +'<button class="sbtn pri" onclick="orgAddCov()">Assign</button></div></div>';
+}
+async function orgAddGeo(){
+  const a=oActor();if(!a){orgMsg('Please type your name at the top first',false);return;}
+  const d=await oCall({action:'orgSaveGeo',actor:a,node:{name:document.getElementById('orgGN').value,levelCode:document.getElementById('orgGL').value,parentId:document.getElementById('orgGP').value,from:document.getElementById('orgAsOn').value}});
+  if(!d.ok){orgMsg(d.error,false);return;}orgMsg('Territory added',true);orgLoad();
+}
+async function orgAddCov(){
+  const a=oActor();if(!a){orgMsg('Please type your name at the top first',false);return;}
+  const d=await oCall({action:'orgSetCoverage',actor:a,coverage:{entityId:document.getElementById('orgCE').value,geoId:document.getElementById('orgCG').value,share:document.getElementById('orgCS').value,from:document.getElementById('orgCF').value}});
+  if(!d.ok){orgMsg(d.error,false);return;}orgMsg('Assigned',true);orgLoad();
+}
+
 function sEsc(t){return String(t==null?'':t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function sInr(n){return '₹'+Number(n||0).toLocaleString('en-IN',{maximumFractionDigits:2});}
 function sName(){const v=(document.getElementById('schAName')||{}).value||'';const n=v.trim();try{if(n)localStorage.setItem('kravins_admin_name',n);}catch(e){}return n;}
