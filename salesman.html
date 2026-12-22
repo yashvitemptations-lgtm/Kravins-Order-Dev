@@ -351,6 +351,7 @@ textarea{resize:none;line-height:1.5;min-height:58px}
   <div class="tab" onclick="go('parties')">🏪 Parties</div>
   <div class="tab" onclick="go('newparty')">➕ Add Party</div>
   <div class="tab" onclick="go('visit')">📍 Visit</div>
+  <div class="tab" onclick="go('incentive')">💰 Incentive</div>
 </div>
 
 <div class="scr">
@@ -572,6 +573,25 @@ textarea{resize:none;line-height:1.5;min-height:58px}
 </div>
 
 <!-- ════════════════ VISIT LOG PAGE ════════════════ -->
+<!-- ══ INCENTIVE (DEV) ══ -->
+<div class="page" id="pg-incentive">
+  <div style="padding:12px 14px 90px">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px">
+      <div style="font-size:15px;font-weight:800">💰 My Incentives</div>
+      <button onclick="loadIncentives(true)" style="background:var(--s2);border:1px solid var(--bdr);color:var(--txt);border-radius:9px;padding:6px 10px;font-family:var(--f);font-size:11px;font-weight:700">↻ Refresh</button>
+    </div>
+    <div id="incPinBox" style="display:none;background:var(--s2);border:1px solid var(--bdr);border-radius:12px;padding:12px;margin-bottom:10px">
+      <div style="font-size:12px;font-weight:700;margin-bottom:6px">Enter your PIN to see your incentives</div>
+      <div style="display:flex;gap:8px"><input id="incPin" type="password" inputmode="numeric" autocomplete="off" placeholder="PIN" style="flex:1;padding:10px;border-radius:9px;border:1px solid var(--bdr);background:var(--bg);color:var(--txt);font-family:var(--f)">
+      <button onclick="incPinGo()" style="background:rgba(59,130,246,.18);border:1.5px solid rgba(59,130,246,.45);color:var(--a2);border-radius:9px;padding:10px 14px;font-family:var(--f);font-weight:800">Show</button></div>
+    </div>
+    <div id="incStatus" style="font-size:11px;color:var(--mut);margin-bottom:8px"></div>
+    <div id="incTotal"></div>
+    <div id="incList"></div>
+    <div style="font-size:10.5px;color:var(--mut);margin-top:12px;line-height:1.5">These are <b>estimates</b> worked out from your orders. Admin checks and approves the final amount before it is paid. Orders count according to the rule shown on each incentive.</div>
+  </div>
+</div>
+
 <div class="page" id="pg-visit">
   <div class="sec" style="padding-top:13px">
     <div class="sl">Log a Shop Visit</div>
@@ -1302,6 +1322,7 @@ async function doLogin(){
     if(d.ok){
       // Save session
       SID = d.id; SNAME = d.name; DIST_ID = d.distributor||'D001';
+      window._smPin = pin;   // kept in memory only (never saved) so the Incentive tab can ask the server for this salesman's own figures
       saveSession({id:d.id, name:d.name, distributor:d.distributor||'D001', ts:Date.now()});
       document.getElementById('loginScreen').style.display='none';
       await initApp();
@@ -1424,7 +1445,7 @@ function renderMiniPie(canvasId, pct, color){
 // ═══ TABS ═════════════════════════════════════════════════════════════
 function go(tab){
   document.querySelectorAll('.tab').forEach((t,i)=>t.classList.toggle('on',
-    ['dash','order','history','parties','newparty','visit'][i]===tab));
+    ['dash','order','history','parties','newparty','visit','incentive'][i]===tab));
   document.querySelectorAll('.page').forEach(p=>p.classList.remove('on'));
   document.getElementById('pg-'+tab).classList.add('on');
   document.getElementById('abar').classList.toggle('on', tab==='order');
@@ -1432,7 +1453,65 @@ function go(tab){
   if(tab==='parties') renderParties();
   if(tab==='dash') loadDashboard();
   if(tab==='visit') renderVisitTab();
+  if(tab==='incentive') loadIncentives();
   window.scrollTo({top:0});
+}
+
+
+// ═══ INCENTIVE TAB (DEV) ══════════════════════════════════════════════
+let _incLast=null;
+function incEsc(t){return String(t==null?'':t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function incFmt(type,v){
+  v=Number(v||0);
+  if(type==='SALES_VALUE')return '₹'+v.toLocaleString('en-IN',{maximumFractionDigits:0});
+  if(type==='TARGET_PCT')return v.toLocaleString('en-IN',{maximumFractionDigits:2})+'%';
+  return v.toLocaleString('en-IN',{maximumFractionDigits:2});
+}
+const INC_LABEL={SALES_VALUE:'Sales',UNITS:'Units sold',BOXES:'Boxes sold',CARTONS:'Cartons sold',ORDERS:'Orders',RETAILERS_BILLED:'Shops billed',TARGET_PCT:'Target achieved',NEW_RETAILERS:'New shops'};
+const INC_BASIS={BOOKED:'orders booked',ACCEPTED:'orders accepted by distributor',DISPATCHED:'orders dispatched'};
+const INC_STATUS={ESTIMATED:['Estimated','#60a5fa'],VERIFIED:['Verified','#22c55e'],SUBMITTED:['Submitted','#eab308'],APPROVED:['Approved','#22c55e'],HELD:['Held','#f97316'],PAYABLE:['Payable','#22c55e'],PAID:['Paid','#22c55e'],ADJUSTED:['Adjusted','#a855f7'],REVERSED:['Reversed','#ef4444']};
+function incPinGo(){const v=(document.getElementById('incPin').value||'').trim();if(!v)return;window._smPin=v;document.getElementById('incPin').value='';loadIncentives(true);}
+async function loadIncentives(force){
+  const box=document.getElementById('incPinBox'),st=document.getElementById('incStatus');
+  if(!window._smPin){box.style.display='block';st.textContent='';return;}
+  box.style.display='none';
+  if(!force&&_incLast&&Date.now()-_incLast<30000)return;
+  st.textContent='Loading…';
+  try{
+    const r=await fetch(SCRIPT_URL,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({action:'incMyDashboard',smId:SID,pin:window._smPin})});
+    const d=await r.json();
+    if(!d.ok){ if(/PIN/i.test(d.error||'')){window._smPin='';box.style.display='block';}
+      st.textContent=d.error||'Could not load';return; }
+    _incLast=Date.now();renderIncentives(d);
+  }catch(e){st.textContent='No connection - showing the last figures if any. Try again when online.';}
+}
+function renderIncentives(d){
+  const st=document.getElementById('incStatus');
+  st.textContent='Last updated '+new Date(d.asOf).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+  const list=d.incentives||[];
+  document.getElementById('incTotal').innerHTML=list.length?`<div style="background:linear-gradient(135deg,rgba(34,197,94,.14),rgba(59,130,246,.10));border:1px solid rgba(34,197,94,.3);border-radius:14px;padding:12px 14px;margin-bottom:10px">
+    <div style="font-size:11px;color:var(--mut)">Estimated total from all active incentives</div>
+    <div style="font-size:26px;font-weight:900;color:var(--grn)">₹${Number(d.total||0).toLocaleString('en-IN')}</div></div>`:'';
+  if(!list.length){document.getElementById('incList').innerHTML='<div style="text-align:center;padding:26px 10px;color:var(--mut);font-size:13px">No incentive is running for you right now.</div>';return;}
+  document.getElementById('incList').innerHTML=list.map(i=>{
+    const stt=INC_STATUS[i.status]||[i.status,'#60a5fa'];
+    const defs=i.defs||{},names=Object.keys(i.metrics||{});
+    const rows=names.map(n=>{const ty=(defs[n]||{}).type;return `<div style="display:flex;justify-content:space-between;font-size:12px;padding:3px 0"><span style="color:var(--mut)">${incEsc(INC_LABEL[ty]||n)}${(defs[n]||{}).filter&&((defs[n].filter.flavours||[]).length)?' ('+incEsc(defs[n].filter.flavours.join(', '))+')':''}</span><b>${incFmt(ty,i.metrics[n])}</b></div>`;}).join('');
+    let next='';
+    if(i.next){const ty=(defs[i.next.metric]||{}).type,cur=Number(i.metrics[i.next.metric]||0),tgt=Number(i.next.nextAt||0),pct=tgt>0?Math.max(0,Math.min(100,cur/tgt*100)):0;
+      next=`<div style="margin-top:8px"><div style="height:8px;border-radius:6px;background:var(--s3);overflow:hidden"><div style="height:100%;width:${pct.toFixed(0)}%;background:linear-gradient(90deg,var(--acc),var(--grn))"></div></div>
+      <div style="font-size:12px;margin-top:6px">🎯 Add <b>${incFmt(ty,i.next.needed)}</b> ${incEsc((INC_LABEL[ty]||'').toLowerCase())} more to reach the next slab${Number(i.next.extraIncentive)>0?` and earn <b style="color:var(--grn)">₹${Number(i.next.extraIncentive).toLocaleString('en-IN')} more</b>`:''}.</div></div>`;
+    }else if(Number(i.estimated)>0){next='<div style="font-size:12px;margin-top:8px;color:var(--grn)">🏆 You are on the top slab.</div>';}
+    const why=Number(i.estimated)===0&&i.explanation?`<div style="font-size:11.5px;color:var(--mut);margin-top:6px">${incEsc(i.explanation)}</div>`:'';
+    const adm=i.stored?`<div style="font-size:11px;color:var(--mut);margin-top:6px">Admin's calculation: <b>₹${Number(i.stored.amount).toLocaleString('en-IN')}</b> (${incEsc((INC_STATUS[i.stored.status]||[i.stored.status])[0])})</div>`:'';
+    const pay=i.paymentRule==='FULLY_PAID'?' · only fully paid bills':'';
+    return `<div style="background:var(--s2);border:1px solid var(--bdr);border-radius:14px;padding:12px 14px;margin-bottom:10px">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px"><div><div style="font-size:14px;font-weight:800">${incEsc(i.name)}</div>
+      <div style="font-size:10.5px;color:var(--mut)">${incEsc(i.from)} to ${incEsc(i.to)} · counts ${incEsc(INC_BASIS[i.basis]||i.basis)}${pay}</div></div>
+      <span style="font-size:10px;font-weight:800;color:${stt[1]};border:1px solid ${stt[1]}55;border-radius:8px;padding:2px 7px;white-space:nowrap">${incEsc(stt[0])}</span></div>
+      <div style="font-size:24px;font-weight:900;margin:8px 0 4px">₹${Number(i.estimated||0).toLocaleString('en-IN')}${i.capped?' <span style="font-size:10px;color:var(--ylw)">(maximum reached)</span>':''}</div>
+      ${rows}${next}${why}${adm}</div>`;
+  }).join('');
 }
 
 // ═══ DASHBOARD LOADING ════════════════════════════════════════════════
@@ -4144,7 +4223,7 @@ function refreshNearby(){
 
 
 // ═══ VERSION CHECK (non-blocking banner) ═══
-const EXPECTED_APP_VERSION='2026.12.22-dev4';
+const EXPECTED_APP_VERSION='2026.12.22-dev5';
 async function checkAppVersion(){
   try{
     const r=await fetch(SCRIPT_URL+'?action=version&t='+Date.now());const d=await r.json();

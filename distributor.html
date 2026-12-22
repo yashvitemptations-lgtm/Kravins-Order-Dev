@@ -1714,7 +1714,7 @@ async function dispatchFree(i,j){
 }
 
 // ═══ VERSION CHECK (non-blocking banner) ═══
-const EXPECTED_APP_VERSION='2026.12.22-dev4';
+const EXPECTED_APP_VERSION='2026.12.22-dev5';
 async function checkAppVersion(){
   try{
     const r=await fetch(SCRIPT_URL+'?action=version&t='+Date.now());const d=await r.json();

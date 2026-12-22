@@ -289,6 +289,7 @@ select.finp{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3
     <div class="tab"     onclick="goTab('allocate')">🗂️ Allocate</div>
     <div class="tab"     onclick="goTab('schemes')">🎁 Schemes</div>
     <div class="tab"     onclick="goTab('structure')">🏢 Structure</div>
+    <div class="tab"     onclick="goTab('incent')">💰 Incentives</div>
   </div>
 </div>
 
@@ -1050,6 +1051,32 @@ select.finp{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3
 </div>
 
 
+
+<!-- ══ INCENTIVES (DEV) ══ -->
+<div class="page" id="pg-incent">
+  <div style="padding:12px">
+    <div id="iaPinBox" style="display:none;background:var(--s2);border:1px solid var(--bdr);border-radius:10px;padding:12px;margin-bottom:10px">
+      <div style="font-size:12px;font-weight:700;margin-bottom:6px">Admin PIN needed for Incentives</div>
+      <input id="iaPin" type="password" autocomplete="off" placeholder="Admin PIN" style="padding:8px;border-radius:8px;border:1px solid var(--bdr);background:var(--bg);color:var(--txt)">
+      <button class="sbtn pri" onclick="iaPinSet()">Open</button>
+    </div>
+    <div id="iaBody" style="display:none">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px">
+        <label style="font-size:11px">Your name <input id="iaActor" style="padding:6px;border-radius:7px;border:1px solid var(--bdr);background:var(--bg);color:var(--txt);width:130px"></label>
+        <button class="sbtn" onclick="iaLoad()">↻ Refresh</button>
+        <span id="iaMC" style="font-size:11px;opacity:.7"></span>
+      </div>
+      <div style="display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap">
+        <button class="sbtn pri" id="iaT-list" onclick="iaSub('list')">All incentives</button>
+        <button class="sbtn" id="iaT-build" onclick="iaNew()">+ New / edit</button>
+        <button class="sbtn" id="iaT-res" onclick="iaSub('res')">Results</button>
+      </div>
+      <div id="iaMsg" style="font-size:12px;margin:6px 0"></div>
+      <div id="iaView"></div>
+    </div>
+  </div>
+</div>
+
 <!-- ══ STRUCTURE (org chart, territories) — DEV ══ -->
 <div class="page" id="pg-structure">
   <div style="padding:12px">
@@ -1465,7 +1492,7 @@ function toast(msg,type='ok'){
 // NAVIGATION — original 5 tabs + 2 new master tabs
 // ═══════════════════════════════════════════════════════
 function goTab(tab){
-  const tabNames=['overview','salesmen','distributors','orders','parties','smmaster','distmaster','products','access','import','allocate','visits','schemes','structure'];
+  const tabNames=['overview','salesmen','distributors','orders','parties','smmaster','distmaster','products','access','import','allocate','visits','schemes','structure','incent'];
   document.querySelectorAll('.tab').forEach((t,i)=>t.classList.toggle('on',tabNames[i]===tab));
   document.querySelectorAll('.page').forEach(p=>p.classList.remove('on'));
   const pg=document.getElementById('pg-'+tab);
@@ -1483,6 +1510,7 @@ function goTab(tab){
   if(tab==='allocate') renderAllocateTab();
   if(tab==='schemes') renderSchemesAdmin();
   if(tab==='structure') orgOpen();
+  if(tab==='incent') iaOpen();
   window.scrollTo({top:0});
 }
 
@@ -4392,6 +4420,238 @@ function openVisitPartyDetail(partyId){
 
 // ═══ SCHEMES (DEV) ═══════════════════════════════════════════════════
 const SCH={list:null,prods:null,editing:null,sub:'list',makerChecker:false};
+// ═════════ INCENTIVES TAB (DEV) — an incentive is a saved definition; nothing here is hard-coded to a particular scheme ═════════
+const INCA={list:null,sub:'list',edit:null,sms:null,sims:null,manual:false,mc:false};
+const iaE=t=>String(t==null?'':t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const iaInr=n=>'₹'+Number(n||0).toLocaleString('en-IN',{maximumFractionDigits:2});
+const IA_METRIC={SALES_VALUE:'Sales value (₹)',UNITS:'Units sold',BOXES:'Boxes sold',CARTONS:'Cartons sold',ORDERS:'Number of orders',RETAILERS_BILLED:'Shops billed',TARGET_PCT:'Target achievement %',NEW_RETAILERS:'New shops added'};
+const IA_BASIS={BOOKED:'Orders booked',ACCEPTED:'Orders accepted by distributor',DISPATCHED:'Orders dispatched'};
+const IA_PERIOD={DAILY:'Daily',WEEKLY:'Weekly',MONTHLY:'Monthly',QUARTERLY:'Quarterly',HALF:'Half-yearly',ANNUAL:'Annual'};
+const IA_REWARD={SLAB_FIXED:'Slabs - fixed amount per slab',SLAB_PERCENT:'Slabs - % of sales',SLAB_PER_UNIT:'Slabs - rate per unit',FIXED_IF_MET:'One fixed amount when target is reached',PER_UNIT:'Rate per unit / box / carton',EVERY_N:'Amount for every N units',PERCENT:'% of sales (optionally only above a target)'};
+function iaActor(){const v=(document.getElementById('iaActor')||{}).value||'';const n=v.trim();try{if(n)localStorage.setItem('kravins_admin_name',n);}catch(e){}return n;}
+async function iaCall(body){
+  let d=null;
+  for(let a=0;a<3;a++){try{const r=await fetch(SCRIPT_URL,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(Object.assign({pin:window._apin},body))});d=await r.json();}catch(e){d=null;} if(d&&!d.retry)break; await new Promise(r=>setTimeout(r,2500*(a+1)));}
+  if(!d)return {ok:false,error:'No connection - nothing was changed'};
+  if(d.ok===false&&/admin PIN/i.test(d.error||'')){window._apin='';iaOpen();}
+  return d;
+}
+function iaMsg(t,good){const m=document.getElementById('iaMsg');m.style.color=good?'var(--grn)':'#f87171';m.textContent=t||'';}
+function iaPinSet(){const v=document.getElementById('iaPin').value.trim();if(!v)return;window._apin=v;iaOpen();}
+function iaOpen(){
+  const has=!!window._apin;
+  document.getElementById('iaPinBox').style.display=has?'none':'block';
+  document.getElementById('iaBody').style.display=has?'block':'none';
+  if(!has)return;
+  const a=document.getElementById('iaActor');if(!a.value){try{a.value=localStorage.getItem('kravins_admin_name')||'';}catch(e){}}
+  iaLoad();
+}
+async function iaLoad(){
+  iaMsg('Loading...',true);
+  const d=await iaCall({action:'incList'});
+  if(!d.ok){iaMsg(d.error||'Could not load',false);document.getElementById('iaView').innerHTML='';return;}
+  INCA.list=d.schemes;INCA.mc=d.makerChecker;iaMsg('',true);
+  document.getElementById('iaMC').textContent='Maker-checker: '+(d.makerChecker?'ON (creator cannot activate)':'off');
+  if(!INCA.sms){try{const r=await fetch(SCRIPT_URL+'?action=salesmen&t='+Date.now());const x=await r.json();INCA.sms=(x.salesmen||[]).filter(s=>s.active!==false);}catch(e){INCA.sms=[];}}
+  iaRender();
+}
+function iaSub(k){INCA.sub=k;['list','build','res'].forEach(x=>document.getElementById('iaT-'+x).classList.toggle('pri',x===k));iaRender();}
+function iaRender(){
+  const v=document.getElementById('iaView');
+  if(INCA.sub==='list')v.innerHTML=iaListHtml();
+  else if(INCA.sub==='build'){v.innerHTML=iaBuildHtml();iaFormInit();}
+  else v.innerHTML=iaResHtml();
+}
+// ── plain-language description of a definition (shown before anyone activates it) ──
+function iaDescribe(s){
+  const d=s.definition||{},m=d.metrics||{},out=[];
+  const mt=n=>{const x=m[n]||{};let t=IA_METRIC[x.type]||n;const f=x.filter||{};const bits=[].concat(f.flavours||[],f.skus||[]);if(bits.length)t+=' of '+bits.join(', ');if(x.type==='TARGET_PCT')t+=' (of '+(IA_METRIC[x.of||'SALES_VALUE']||'sales')+')';return t;};
+  (d.benefits||[]).forEach(b=>{
+    const slabs=(b.slabs||[]).slice().sort((a,c)=>a.from-c.from).map(x=>x.from+' -> '+x.value+(b.type==='SLAB_PERCENT'?'%':b.type==='SLAB_PER_UNIT'?' per unit':'')).join('; ');
+    const meth=b.method==='INCREMENTAL'?'each band paid at its own rate':'once a slab is reached it applies to everything';
+    if(b.type==='SLAB_FIXED')out.push('Pays a fixed amount by slab on '+mt(b.metric)+': '+slabs);
+    else if(b.type==='SLAB_PERCENT')out.push('Pays a % of sales by slab on '+mt(b.metric)+': '+slabs+' ('+meth+')');
+    else if(b.type==='SLAB_PER_UNIT')out.push('Pays a rate per unit by slab on '+mt(b.metric)+': '+slabs+' ('+meth+')');
+    else if(b.type==='FIXED_IF_MET')out.push('Pays '+iaInr(b.amount)+' when '+mt(b.metric)+' reaches '+b.threshold);
+    else if(b.type==='PER_UNIT')out.push('Pays '+b.rate+' for every unit of '+mt(b.metric));
+    else if(b.type==='EVERY_N')out.push('Pays '+iaInr(b.amount)+' for every '+b.every+' of '+mt(b.metric));
+    else if(b.type==='PERCENT')out.push('Pays '+b.pct+'% of '+mt(b.base||b.metric)+(b.above?' above '+b.above:''));
+  });
+  const c=d.conditions;if(c&&(c.items||[]).length)out.push('Only if '+c.items.map(i=>i.items?'(group)':mt(i.metric)+' '+i.cmp+' '+i.value).join(c.op==='OR'?' OR ':' AND '));
+  if(d.minThreshold)out.push('Nothing is paid below '+d.minThreshold.value+' of '+mt(d.minThreshold.metric));
+  if(d.cap!=null&&d.cap!=='')out.push('Maximum payout '+iaInr(d.cap));
+  out.push('Counts '+(IA_BASIS[s.basis]||s.basis).toLowerCase()+(d.paymentRule==='FULLY_PAID'?', only on fully paid bills':', whether or not the bill is paid')+'. Period: '+(IA_PERIOD[s.periodType]||s.periodType).toLowerCase()+'.');
+  return out;
+}
+function iaListHtml(){
+  const L=INCA.list||[];
+  if(!L.length)return '<div style="opacity:.7;padding:10px">No incentives yet. Click "+ New / edit" to create the first one.</div>';
+  const col={Draft:'#94a3b8','Pending Approval':'#eab308',Scheduled:'#60a5fa',Active:'#22c55e',Suspended:'#f97316',Expired:'#64748b',Withdrawn:'#ef4444'};
+  return L.map(s=>{
+    const acts=[];
+    if(['Draft','Suspended','Pending Approval'].includes(s.status))acts.push('<button class="sbtn" onclick="iaEdit(\''+s.code+'\')">Edit</button>');
+    if(s.status==='Draft')acts.push('<button class="sbtn" onclick="iaStatus(\''+s.code+'\',\'Pending Approval\')">Send for approval</button>');
+    if(['Draft','Pending Approval','Suspended'].includes(s.status))acts.push('<button class="sbtn grn" onclick="iaStatus(\''+s.code+'\',\'Active\')">Activate</button>');
+    if(s.status==='Active')acts.push('<button class="sbtn" onclick="iaStatus(\''+s.code+'\',\'Suspended\')">Suspend</button>');
+    if(['Draft','Pending Approval','Suspended','Scheduled'].includes(s.status))acts.push('<button class="sbtn" onclick="iaStatus(\''+s.code+'\',\'Withdrawn\')">Withdraw</button>');
+    if(['Active','Suspended','Expired'].includes(s.status))acts.push('<button class="sbtn pri" onclick="iaResFor(\''+s.code+'\')">Calculate / results</button>');
+    return '<div style="background:var(--s2);border:1px solid var(--bdr);border-radius:12px;padding:10px 12px;margin-bottom:8px">'
+     +'<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><div><b>'+iaE(s.name)+'</b> <span style="font-size:10.5px;opacity:.7">'+iaE(s.code)+' · version '+s.version+'</span></div>'
+     +'<span style="font-size:10.5px;font-weight:800;color:'+(col[s.status]||'#94a3b8')+';border:1px solid '+(col[s.status]||'#94a3b8')+'66;border-radius:8px;padding:2px 8px">'+iaE(s.status)+'</span></div>'
+     +'<ul style="margin:6px 0 6px 16px;font-size:11.5px;line-height:1.5;opacity:.9">'+iaDescribe(s).map(x=>'<li>'+iaE(x)+'</li>').join('')+'</ul>'
+     +'<div style="font-size:10.5px;opacity:.6;margin-bottom:6px">'+(s.start||'no start date')+' to '+(s.end||'no end date')+' · created by '+iaE(s.createdBy)+(s.approvedBy?' · activated by '+iaE(s.approvedBy):'')+'</div>'
+     +'<div style="display:flex;gap:6px;flex-wrap:wrap">'+acts.join('')+'</div></div>';
+  }).join('');
+}
+async function iaStatus(code,status){
+  const a=iaActor();if(!a){iaMsg('Please type your name at the top first',false);return;}
+  if(status==='Withdrawn'&&INCA._wd!==code){INCA._wd=code;iaMsg('Withdrawing cannot be undone. Click Withdraw again on '+code+' to confirm.',false);return;}
+  INCA._wd=null;
+  const d=await iaCall({action:'incSetStatus',actor:a,code,status});
+  if(!d.ok){iaMsg(d.error,false);return;}iaMsg(code+': '+d.message,true);iaLoad();
+}
+// ── builder ──
+const IA_BLANK={name:'',description:'',start:'',end:'',periodType:'MONTHLY',basis:'DISPATCHED',targetSource:'NONE',priority:100,scope:{employees:'ALL'},
+  definition:{metrics:{m:{type:'SALES_VALUE'}},benefits:[{type:'SLAB_FIXED',metric:'m',slabs:[{from:500000,value:3000},{from:700000,value:6000},{from:1000000,value:10000}]}],paymentRule:'ANY'}};
+function iaNew(){INCA.edit=JSON.parse(JSON.stringify(IA_BLANK));INCA.sims=null;INCA.manual=false;iaSub('build');}
+function iaEdit(code){const s=(INCA.list||[]).find(x=>x.code===code);if(!s)return;INCA.edit=JSON.parse(JSON.stringify(s));INCA.sims=null;INCA.manual=false;iaSub('build');}
+function iaOpt(map,sel){return Object.keys(map).map(k=>'<option value="'+k+'"'+(k===sel?' selected':'')+'>'+iaE(map[k])+'</option>').join('');}
+const IA_INP='padding:7px;border-radius:7px;border:1px solid var(--bdr);background:var(--bg);color:var(--txt);font-size:12px';
+function iaBuildHtml(){
+  const s=INCA.edit||JSON.parse(JSON.stringify(IA_BLANK)),d=s.definition||{},m0=(d.metrics||{})[Object.keys(d.metrics||{})[0]]||{type:'SALES_VALUE'},b0=(d.benefits||[])[0]||{type:'SLAB_FIXED',slabs:[]};
+  const sel=s.scope&&s.scope.employees!=='ALL'?s.scope.employees:[];
+  const f=m0.filter||{},slabTxt=(b0.slabs||[]).map(x=>x.from+' = '+x.value).join('\n');
+  const L=(lab,inner)=>'<label style="font-size:11px;display:flex;flex-direction:column;gap:3px">'+lab+inner+'</label>';
+  return '<div style="font-size:11px;opacity:.7;margin-bottom:8px">'+(s.code?'Editing '+iaE(s.code)+' (saving makes version '+((s.version||1)+1)+')':'New incentive')+'. Fill in the boxes; the plain-language summary and the technical definition update by themselves.</div>'
+   +'<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px">'
+   +L('Incentive name','<input id="iaN" value="'+iaE(s.name)+'" oninput="iaGen()" style="'+IA_INP+'">')
+   +L('Starts (optional)','<input id="iaS" type="date" value="'+iaE(s.start)+'" oninput="iaGen()" style="'+IA_INP+'">')
+   +L('Ends (optional)','<input id="iaEn" type="date" value="'+iaE(s.end)+'" oninput="iaGen()" style="'+IA_INP+'">')
+   +L('Measured over','<select id="iaP" onchange="iaGen()" style="'+IA_INP+'">'+iaOpt(IA_PERIOD,s.periodType)+'</select>')
+   +L('Which orders count','<select id="iaB" onchange="iaGen()" style="'+IA_INP+'">'+iaOpt(IA_BASIS,s.basis)+'</select>')
+   +L('Payment condition','<select id="iaPay" onchange="iaGen()" style="'+IA_INP+'"><option value="ANY"'+(d.paymentRule!=='FULLY_PAID'?' selected':'')+'>All orders (paid or not)</option><option value="FULLY_PAID"'+(d.paymentRule==='FULLY_PAID'?' selected':'')+'>Only fully paid bills</option></select>')
+   +L('Target comes from','<select id="iaTS" onchange="iaGen()" style="'+IA_INP+'"><option value="NONE"'+(s.targetSource!=='SALESMAN_MASTER'?' selected':'')+'>Not needed</option><option value="SALESMAN_MASTER"'+(s.targetSource==='SALESMAN_MASTER'?' selected':'')+'>Salesman monthly target</option></select>')
+   +L('Priority (lower = first)','<input id="iaPr" type="number" value="'+iaE(s.priority||100)+'" oninput="iaGen()" style="'+IA_INP+'">')
+   +'</div>'
+   +'<div style="margin-top:8px"><div style="font-size:11px;margin-bottom:3px">Who gets it</div><label style="font-size:11.5px"><input type="radio" name="iaWho" id="iaWhoAll" '+(sel.length?'':'checked')+' onchange="iaGen()"> All active salesmen</label> '
+   +'<label style="font-size:11.5px;margin-left:10px"><input type="radio" name="iaWho" id="iaWhoSel" '+(sel.length?'checked':'')+' onchange="iaGen()"> Selected salesmen</label>'
+   +'<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:4px">'+(INCA.sms||[]).map(x=>'<label style="font-size:11.5px"><input type="checkbox" class="iaSm" value="'+iaE(x.id)+'" '+(sel.includes(x.id)?'checked':'')+' onchange="document.getElementById(\'iaWhoSel\').checked=true;iaGen()"> '+iaE(x.name)+' ('+iaE(x.id)+')</label>').join('')+'</div></div>'
+   +'<div style="margin-top:10px;border-top:1px solid var(--bdr);padding-top:8px"><b style="font-size:12px">What is measured</b>'
+   +'<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px;margin-top:6px">'
+   +L('Measure','<select id="iaMt" onchange="iaGen()" style="'+IA_INP+'">'+iaOpt(IA_METRIC,m0.type)+'</select>')
+   +L('Only these flavours (comma separated, optional)','<input id="iaFl" value="'+iaE((f.flavours||[]).join(', '))+'" oninput="iaGen()" placeholder="e.g. Tams, Crazy Poms" style="'+IA_INP+'">')
+   +L('Only these product codes (optional)','<input id="iaSk" value="'+iaE((f.skus||[]).join(', '))+'" oninput="iaGen()" style="'+IA_INP+'">')
+   +L('For target %: percentage of','<select id="iaOf" onchange="iaGen()" style="'+IA_INP+'">'+iaOpt({SALES_VALUE:'Sales value',BOXES:'Boxes',CARTONS:'Cartons',UNITS:'Units'},m0.of||'SALES_VALUE')+'</select>')
+   +L('New shops: minimum first order (₹, optional)','<input id="iaMf" type="number" value="'+iaE(m0.minFirstOrder||'')+'" oninput="iaGen()" style="'+IA_INP+'">')
+   +'</div></div>'
+   +'<div style="margin-top:10px;border-top:1px solid var(--bdr);padding-top:8px"><b style="font-size:12px">What is paid</b>'
+   +'<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px;margin-top:6px">'
+   +L('Reward type','<select id="iaRt" onchange="iaGen()" style="'+IA_INP+'">'+iaOpt(IA_REWARD,b0.type)+'</select>')
+   +L('Slab method','<select id="iaMe" onchange="iaGen()" style="'+IA_INP+'"><option value="RETROSPECTIVE"'+(b0.method!=='INCREMENTAL'?' selected':'')+'>Whole amount at the reached slab</option><option value="INCREMENTAL"'+(b0.method==='INCREMENTAL'?' selected':'')+'>Each band at its own rate</option></select>')
+   +L('Target / threshold','<input id="iaTh" type="number" value="'+iaE(b0.threshold||'')+'" oninput="iaGen()" style="'+IA_INP+'">')
+   +L('Amount (₹)','<input id="iaAm" type="number" value="'+iaE(b0.amount||'')+'" oninput="iaGen()" style="'+IA_INP+'">')
+   +L('Rate per unit (₹)','<input id="iaRa" type="number" step="any" value="'+iaE(b0.rate||'')+'" oninput="iaGen()" style="'+IA_INP+'">')
+   +L('Every N units','<input id="iaEv" type="number" value="'+iaE(b0.every||'')+'" oninput="iaGen()" style="'+IA_INP+'">')
+   +L('Percent (%)','<input id="iaPc" type="number" step="any" value="'+iaE(b0.pct||'')+'" oninput="iaGen()" style="'+IA_INP+'">')
+   +L('Only on amount above (optional)','<input id="iaAb" type="number" value="'+iaE(b0.above||'')+'" oninput="iaGen()" style="'+IA_INP+'">')
+   +L('Maximum payout (optional)','<input id="iaCap" type="number" value="'+iaE(d.cap==null?'':d.cap)+'" oninput="iaGen()" style="'+IA_INP+'">')
+   +L('Minimum to qualify (optional)','<input id="iaMn" type="number" value="'+iaE(d.minThreshold?d.minThreshold.value:'')+'" oninput="iaGen()" style="'+IA_INP+'">')
+   +'</div>'
+   +L('Slabs - one per line as  start = value   (for % slabs the value is the %, for per-unit slabs the rate)','<textarea id="iaSl" rows="5" oninput="iaGen()" style="'+IA_INP+';font-family:monospace">'+iaE(slabTxt)+'</textarea>')+'</div>'
+   +'<div style="margin-top:10px;background:var(--s2);border:1px solid var(--bdr);border-radius:10px;padding:8px 10px"><b style="font-size:12px">In plain words</b><ul id="iaPlain" style="margin:4px 0 0 16px;font-size:12px;line-height:1.5"></ul></div>'
+   +'<details style="margin-top:8px"><summary style="font-size:11.5px;cursor:pointer">Advanced: technical definition (for combinations of several measures and rewards)</summary>'
+   +'<label style="font-size:11px"><input type="checkbox" id="iaMan" onchange="INCA.manual=this.checked;iaGen()"> I am editing this definition myself (the boxes above will not overwrite it)</label>'
+   +'<textarea id="iaJson" rows="12" style="width:100%;'+IA_INP+';font-family:monospace;margin-top:4px" oninput="iaPlainFromJson()"></textarea></details>'
+   +'<div style="margin-top:10px;border-top:1px solid var(--bdr);padding-top:8px;display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end">'
+   +L('Try it on real orders for','<select id="iaSimE" style="'+IA_INP+'"><option value="">All salesmen</option>'+(INCA.sms||[]).map(x=>'<option value="'+iaE(x.id)+'">'+iaE(x.name)+'</option>').join('')+'</select>')
+   +L('Period (blank = current)','<input id="iaSimP" placeholder="e.g. 2026-12" style="'+IA_INP+';width:110px">')
+   +'<button class="sbtn pri" onclick="iaSim()">▶ Try it</button><button class="sbtn grn" onclick="iaSave()">💾 Save'+(INCA.edit&&INCA.edit.code?' as new version':' as Draft')+'</button></div>'
+   +'<div id="iaSimOut" style="margin-top:8px"></div>';
+}
+function iaNums(sel){return (document.getElementById(sel).value||'').trim();}
+function iaFormInit(){
+  const s=INCA.edit;document.getElementById('iaJson').value=JSON.stringify(s.definition,null,1);iaPlainFromJson();
+}
+function iaGen(){
+  if(INCA.manual){iaPlainFromJson();return;}
+  const csv=id=>(document.getElementById(id).value||'').split(',').map(x=>x.trim()).filter(Boolean);
+  const num=id=>{const v=iaNums(id);return v===''?null:Number(v);};
+  const mt=document.getElementById('iaMt').value,met={type:mt},fl=csv('iaFl'),sk=csv('iaSk'),flt={};
+  if(fl.length)flt.flavours=fl;if(sk.length)flt.skus=sk;if(Object.keys(flt).length)met.filter=flt;
+  if(mt==='TARGET_PCT')met.of=document.getElementById('iaOf').value;
+  if(mt==='NEW_RETAILERS'&&num('iaMf'))met.minFirstOrder=num('iaMf');
+  const rt=document.getElementById('iaRt').value,b={type:rt,metric:'m'};
+  if(rt.startsWith('SLAB_')){b.slabs=document.getElementById('iaSl').value.split('\n').map(l=>l.split('=')).filter(p=>p.length===2&&p[0].trim()!==''&&p[1].trim()!=='').map(p=>({from:Number(p[0]),value:Number(p[1])}));
+    if(rt!=='SLAB_FIXED')b.method=document.getElementById('iaMe').value;}
+  if(rt==='FIXED_IF_MET'){b.threshold=num('iaTh')||0;b.amount=num('iaAm')||0;}
+  if(rt==='PER_UNIT')b.rate=num('iaRa')||0;
+  if(rt==='EVERY_N'){b.every=num('iaEv')||0;b.amount=num('iaAm')||0;}
+  if(rt==='PERCENT'){b.pct=num('iaPc')||0;if(num('iaAb'))b.above=num('iaAb');}
+  const def={metrics:{m:met},benefits:[b],paymentRule:document.getElementById('iaPay').value};
+  if(num('iaCap')!=null)def.cap=num('iaCap');if(num('iaMn'))def.minThreshold={metric:'m',value:num('iaMn')};
+  document.getElementById('iaJson').value=JSON.stringify(def,null,1);iaPlainFromJson();
+}
+function iaCurrent(){
+  let def;try{def=JSON.parse(document.getElementById('iaJson').value);}catch(e){return {error:'The technical definition is not valid JSON: '+e.message};}
+  const who=document.getElementById('iaWhoSel').checked?Array.from(document.querySelectorAll('.iaSm:checked')).map(x=>x.value):'ALL';
+  if(Array.isArray(who)&&!who.length)return {error:'Tick at least one salesman, or choose All active salesmen'};
+  const e=INCA.edit||{};
+  return {scheme:{code:e.code,name:document.getElementById('iaN').value.trim(),description:e.description||'',start:document.getElementById('iaS').value,end:document.getElementById('iaEn').value,
+    periodType:document.getElementById('iaP').value,basis:document.getElementById('iaB').value,targetSource:document.getElementById('iaTS').value,priority:Number(document.getElementById('iaPr').value)||100,scope:{employees:who},definition:def}};
+}
+function iaPlainFromJson(){
+  const c=iaCurrent(),ul=document.getElementById('iaPlain');if(!ul)return;
+  if(c.error){ul.innerHTML='<li style="color:#f87171">'+iaE(c.error)+'</li>';return;}
+  const sc=c.scheme;ul.innerHTML=iaDescribe(sc).map(x=>'<li>'+iaE(x)+'</li>').join('')+'<li>Given to: '+(sc.scope.employees==='ALL'?'all active salesmen':sc.scope.employees.length+' selected salesman/salesmen')+'.</li>'+(sc.targetSource==='SALESMAN_MASTER'?'<li>The target is taken from each salesman\'s monthly target.</li>':'');
+}
+async function iaSim(){
+  const c=iaCurrent();if(c.error){iaMsg(c.error,false);return;}
+  iaMsg('Calculating on real orders...',true);
+  const d=await iaCall({action:'incSimulate',scheme:c.scheme,empId:document.getElementById('iaSimE').value,period:document.getElementById('iaSimP').value.trim()});
+  if(!d.ok){iaMsg(d.error,false);document.getElementById('iaSimOut').innerHTML='';return;}
+  iaMsg('Nothing was saved. This is only a trial.',true);
+  document.getElementById('iaSimOut').innerHTML=iaTable(d.results,d.period,d.total);
+}
+function iaTable(rows,period,total){
+  if(!rows.length)return '<div style="opacity:.7">No salesman matches.</div>';
+  return '<div style="font-size:11px;opacity:.7;margin-bottom:4px">Period '+iaE(period)+'</div><div style="overflow-x:auto"><table style="width:100%;font-size:12px;border-collapse:collapse"><tr style="text-align:left;opacity:.7"><th>Salesman</th><th>Measured</th><th style="text-align:right">Incentive</th><th>Why / next slab</th></tr>'
+   +rows.map(r=>'<tr style="border-top:1px solid var(--bdr)"><td>'+iaE(r.name||r.empId)+'</td><td>'+Object.keys(r.metrics||{}).map(k=>iaE(k)+': '+Number(r.metrics[k]).toLocaleString('en-IN')).join(', ')+'</td><td style="text-align:right"><b>'+iaInr(r.amount)+'</b>'+(r.capped?' (max)':'')+'</td><td style="font-size:11px;opacity:.85">'+iaE(r.explanation||'')+(r.next?' · '+iaE(r.next.needed)+' more gives +'+iaInr(r.next.extraIncentive):'')+'</td></tr>').join('')
+   +'</table></div><div style="margin-top:6px;font-weight:800">Total '+iaInr(total)+'</div>';
+}
+async function iaSave(){
+  const a=iaActor();if(!a){iaMsg('Please type your name at the top first',false);return;}
+  const c=iaCurrent();if(c.error){iaMsg(c.error,false);return;}
+  if(!c.scheme.name){iaMsg('Please give the incentive a name',false);return;}
+  const d=await iaCall({action:'incSave',actor:a,scheme:c.scheme});
+  if(!d.ok){iaMsg(d.error,false);return;}iaMsg(d.message,true);INCA.edit=null;iaSub('list');iaLoad();
+}
+// ── results ──
+function iaResFor(code){INCA.resCode=code;iaSub('res');}
+function iaResHtml(){
+  const L=(INCA.list||[]).filter(s=>['Active','Suspended','Expired'].includes(s.status));
+  if(!L.length)return '<div style="opacity:.7;padding:10px">Activate an incentive first, then calculate it here.</div>';
+  const cur=INCA.resCode||L[0].code;
+  return '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end"><label style="font-size:11px;display:flex;flex-direction:column;gap:3px">Incentive<select id="iaRC" style="'+IA_INP+'">'+L.map(s=>'<option value="'+s.code+'"'+(s.code===cur?' selected':'')+'>'+iaE(s.name)+' ('+s.code+')</option>').join('')+'</select></label>'
+   +'<label style="font-size:11px;display:flex;flex-direction:column;gap:3px">Period (blank = current)<input id="iaRP" placeholder="e.g. 2026-12" style="'+IA_INP+';width:120px"></label>'
+   +'<button class="sbtn pri" onclick="iaCalc()">⚙ Calculate now</button><button class="sbtn" onclick="iaShowRes()">Show saved results</button></div>'
+   +'<div style="font-size:11px;opacity:.65;margin:6px 0">Results saved here are <b>estimates</b>. Approval, payment and period closing come in the next stage. Recalculating replaces the estimate but never changes anything already approved.</div><div id="iaResOut"></div>';
+}
+async function iaCalc(){
+  const a=iaActor();if(!a){iaMsg('Please type your name at the top first',false);return;}
+  iaMsg('Calculating...',true);
+  const d=await iaCall({action:'incCalculate',actor:a,code:document.getElementById('iaRC').value,period:document.getElementById('iaRP').value.trim()});
+  if(!d.ok){iaMsg(d.error,false);return;}iaMsg(d.message+(d.skippedLocked.length?'. Not changed (already approved): '+d.skippedLocked.join(', '):''),true);iaShowRes(d.period);
+}
+async function iaShowRes(per){
+  const code=document.getElementById('iaRC').value,p=(typeof per==='string'&&per)?per:document.getElementById('iaRP').value.trim();
+  const d=await iaCall({action:'incResults',code,period:p});
+  if(!d.ok){iaMsg(d.error,false);return;}
+  const nm={};(INCA.sms||[]).forEach(s=>nm[s.id]=s.name);
+  const rows=d.results.map(r=>({name:nm[r.empId]||r.empId,metrics:r.metrics,amount:r.amount,explanation:r.status+' · '+(r.explanation||'')}));
+  const tot=d.results.reduce((a,r)=>a+r.amount,0);
+  document.getElementById('iaResOut').innerHTML=rows.length?iaTable(rows,p||'all periods',tot):'<div style="opacity:.7">Nothing calculated yet for this incentive.</div>';
+}
+
 // ═════════ STRUCTURE TAB (DEV) — everything here is data-driven; levels/people/territories are rows in the sheet ═════════
 const ORG={d:null,sub:'people',open:null};
 function oE(t){return String(t==null?'':t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
@@ -4804,7 +5064,7 @@ async function loadAudit(){
 
 
 // ═══ VERSION CHECK (non-blocking banner) ═══
-const EXPECTED_APP_VERSION='2026.12.22-dev4';
+const EXPECTED_APP_VERSION='2026.12.22-dev5';
 async function checkAppVersion(){
   try{
     const r=await fetch(SCRIPT_URL+'?action=version&t='+Date.now());const d=await r.json();
