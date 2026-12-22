@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#050a14">
+<title>My Payslips · Kravins</title>
+<style>
+:root{--bg:#050a14;--s2:#0f1a2e;--s3:#152238;--bdr:#1e3152;--acc:#3b82f6;--txt:#f1f5f9;--mut:#7c8aa5;--f:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{font-family:var(--f);background:var(--bg);color:var(--txt);min-height:100vh;padding:0 0 40px}
+.wrap{max-width:520px;margin:0 auto;padding:0 14px}
+.dev{background:#b91c1c;color:#fff;text-align:center;font:800 11px var(--f);padding:4px;letter-spacing:.5px}
+#ver{background:#92400e;color:#fff;text-align:center;font:700 12px var(--f);padding:6px 10px}
+h1{font-size:19px;font-weight:800;margin:16px 0 4px}.sub{font-size:12px;color:var(--mut);margin-bottom:12px}
+.card{background:var(--s2);border:1px solid var(--bdr);border-radius:14px;padding:12px 14px;margin-bottom:10px}
+label{display:block;font-size:11px;color:var(--mut);margin:2px 0 3px}
+input,button{font:inherit}input{width:100%;background:var(--s3);border:1px solid var(--bdr);color:var(--txt);border-radius:10px;padding:10px 11px;font-size:15px;margin-bottom:8px}
+.btn{background:var(--acc);color:#fff;border:0;border-radius:10px;padding:11px 16px;font-weight:800;font-size:14px;cursor:pointer;width:100%}
+.err{color:#fca5a5;font-size:13px;margin:6px 0}
+.m{display:flex;justify-content:space-between;align-items:center;padding:12px 4px;border-bottom:1px solid var(--bdr);cursor:pointer}.m:last-child{border:0}.m b{font-size:15px}.m span{color:#86efac;font-weight:800}
+</style>
+</head>
+<body>
+<div class="dev">DEV TEST VERSION — test data only — not the live app</div>
+<div class="wrap">
+ <div id="login">
+  <h1>My payslips</h1><div class="sub">Log in with your employee ID and the PIN you use for your own console.</div>
+  <div class="card"><label>Your ID</label><input id="i_id" autocapitalize="characters" autocomplete="username" placeholder="e.g. SMABD1"><label>PIN</label><input id="i_pin" type="password" inputmode="numeric" autocomplete="current-password">
+  <button class="btn" onclick="login()">Log in</button><div id="err" class="err"></div></div>
+ </div>
+ <div id="app" style="display:none"><h1 id="who"></h1><div class="sub">Tap a month to open your payslip. Your payslip appears here after the company finalises that month's salary.</div><div class="card" id="list"></div><div id="err2" class="err"></div></div>
+</div>
+<script src="payslip-render.js"></script>
+<script>
+const SCRIPT_URL='https://script.google.com/macros/s/AKfycbx-T8fM92q3ZevXZO46Y3syz4xGSy5TbjwF04p35dmgTdwE7araZxSbMkZA3s-26o0j/exec';
+const EXPECTED_APP_VERSION='2026.12.25-dev14';
+const $=id=>document.getElementById(id),ES=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let ID='',PIN='';   // the PIN stays in memory only
+async function post(b){const r=await fetch(SCRIPT_URL,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(b)});return r.json();}
+try{const q=new URLSearchParams(location.search).get('id');if(q)$('i_id').value=q.toUpperCase();}catch(e){}
+async function login(){
+  ID=$('i_id').value.trim().toUpperCase();PIN=$('i_pin').value.trim();$('i_pin').value='';$('err').textContent='Checking…';
+  let d;try{d=await post({action:'selfPayslips',empId:ID,pin:PIN});}catch(e){$('err').textContent='Could not reach the server. Try again.';return;}
+  if(!d||!d.ok){$('err').textContent=(d&&d.error)||'Login failed';PIN='';return;}
+  $('login').style.display='none';$('app').style.display='block';$('who').textContent=(d.name||ID)+' · payslips';
+  $('list').innerHTML=d.months.length?d.months.map(m=>'<div class="m" data-m="'+ES(m.month)+'"><b>'+ES(PaySlip.monthLabel(m.month))+'</b><span>&#8377; '+Number(m.net).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2})+'</span></div>').join(''):'<div class="sub" style="margin:0">No payslip is available yet.</div>';
+}
+document.addEventListener('click',async e=>{const t=e.target.closest('[data-m]');if(!t)return;
+  let d;try{d=await post({action:'selfPayslip',empId:ID,pin:PIN,month:t.dataset.m});}catch(x){$('err2').textContent='Could not reach the server. Try again.';return;}
+  if(!d||!d.ok){$('err2').textContent=(d&&d.error)||'Could not open the payslip';return;}PaySlip.show(d);});
+(async()=>{try{const r=await fetch(SCRIPT_URL+'?action=version&t='+Date.now());const d=await r.json();if(d&&d.version&&d.version!==EXPECTED_APP_VERSION){const b=document.createElement('div');b.id='ver';b.textContent='Software update pending - tell your admin.';document.body.insertBefore(b,document.body.firstChild.nextSibling);}}catch(e){}})();
+</script>
+</body>
+</html>

@@ -68,7 +68,7 @@ h2{font-size:15px;margin:2px 0 8px}h3{font-size:13px;margin:10px 0 6px;color:#cb
 <script src="xlsx-mini.js"></script>
 <script>
 const SCRIPT_URL='https://script.google.com/macros/s/AKfycbx-T8fM92q3ZevXZO46Y3syz4xGSy5TbjwF04p35dmgTdwE7araZxSbMkZA3s-26o0j/exec';
-const EXPECTED_APP_VERSION='2026.12.24-dev13';
+const EXPECTED_APP_VERSION='2026.12.25-dev14';
 // The PIN lives only in memory for this page - never in browser storage.
 const S={uid:'',pin:'',st:null,perms:[],isAdmin:false,tab:'emp',empSel:null,empHist:[],salEmp:'',salRows:[],newEmp:false,tplEdit:null,compEdit:null};
 const LE={}; // line editors
@@ -91,11 +91,11 @@ async function doLogin(){
   S.tab=P('emp.view')?'emp':'sal';await reload();checkVersion();
 }
 async function reload(){const d=await call({action:'hrState'},false);if(!d)return;S.st=d;render();}
-function tabsDef(){const t=[];if(P('emp.view'))t.push(['emp','👥 Employees']);if(P('salary.view'))t.push(['sal','💰 Salary']);if(P('salary.view')||P('comp.edit'))t.push(['cmp','🧩 Components & templates']);if(P('att.view'))t.push(['att','📅 Attendance & Leave']);if(S.isAdmin)t.push(['acc','⚙ Access'],['aud','🧾 Audit']);return t;}
+function tabsDef(){const t=[];if(P('emp.view'))t.push(['emp','👥 Employees']);if(P('salary.view'))t.push(['sal','💰 Salary']);if(P('salary.view')||P('comp.edit'))t.push(['cmp','🧩 Components & templates']);if(P('att.view'))t.push(['att','📅 Attendance & Leave']);if(P('payroll.view'))t.push(['pay','💵 Payroll']);if(S.isAdmin)t.push(['acc','⚙ Access'],['aud','🧾 Audit']);return t;}
 function render(){
   document.getElementById('tabs').innerHTML=tabsDef().map(t=>'<div class="tab'+(S.tab===t[0]?' on':'')+'" data-a="tab" data-v="'+t[0]+'">'+t[1]+'</div>').join('');
   const b=document.getElementById('body');
-  b.innerHTML=S.tab==='emp'?vEmp():S.tab==='sal'?vSal():S.tab==='cmp'?vCmp():S.tab==='att'?vAtt():S.tab==='acc'?vAcc():vAud();
+  b.innerHTML=S.tab==='emp'?vEmp():S.tab==='sal'?vSal():S.tab==='cmp'?vCmp():S.tab==='att'?vAtt():S.tab==='pay'?vPay():S.tab==='acc'?vAcc():vAud();
   if(S.tab==='aud'&&!S.audit)loadAudit();
   document.querySelectorAll('[data-le]').forEach(x=>{});
   Object.keys(LE).forEach(k=>{if(document.getElementById('le_'+k))leDraw(k);});
@@ -479,5 +479,7 @@ async function checkVersion(){try{const r=await fetch(SCRIPT_URL+'?action=versio
   if(d&&d.version&&d.version!==EXPECTED_APP_VERSION){if(!b){b=document.createElement('div');b.id='ver';document.body.insertBefore(b,document.body.firstChild.nextSibling);}
     b.innerHTML='⚠️ Software update pending — this page expects <b>'+EXPECTED_APP_VERSION+'</b> but the server is <b>'+esc(d.version)+'</b>. You can keep working; tell your admin.';}else if(b)b.remove();}catch(e){}}
 </script>
+<script src="payslip-render.js"></script>
+<script src="payroll-ui.js"></script>
 </body>
 </html>
