@@ -4239,7 +4239,7 @@ function refreshNearby(){
 
 
 // ═══ VERSION CHECK (non-blocking banner) ═══
-const EXPECTED_APP_VERSION='2026.12.24-dev12';
+const EXPECTED_APP_VERSION='2026.12.24-dev13';
 async function checkAppVersion(){
   try{
     const r=await fetch(SCRIPT_URL+'?action=version&t='+Date.now());const d=await r.json();
