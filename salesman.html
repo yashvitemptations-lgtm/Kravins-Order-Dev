@@ -335,6 +335,10 @@ textarea{resize:none;line-height:1.5;min-height:58px}
         <div class="dot"></div>
         <span>Live</span>
       </div>
+      <button onclick="openLeavePage()" title="My attendance and leave"
+        style="background:rgba(59,130,246,.12);border:1px solid rgba(59,130,246,.3);
+        border-radius:8px;padding:4px 9px;font-family:var(--f);font-size:10px;
+        font-weight:600;color:#93c5fd;cursor:pointer">🗓 Leave</button>
       <button onclick="doLogout()" title="Logout"
         style="background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.25);
         border-radius:8px;padding:4px 9px;font-family:var(--f);font-size:10px;
@@ -4235,7 +4239,7 @@ function refreshNearby(){
 
 
 // ═══ VERSION CHECK (non-blocking banner) ═══
-const EXPECTED_APP_VERSION='2026.12.24-dev11';
+const EXPECTED_APP_VERSION='2026.12.24-dev12';
 async function checkAppVersion(){
   try{
     const r=await fetch(SCRIPT_URL+'?action=version&t='+Date.now());const d=await r.json();
@@ -4249,6 +4253,10 @@ async function checkAppVersion(){
 }
 setTimeout(checkAppVersion,3000);setInterval(checkAppVersion,300000);
 
+</script>
+<script>
+// opens the separate attendance & leave page with the salesman's ID filled in (he types his PIN there)
+function openLeavePage(){var id=(document.getElementById('salId')||{}).textContent||'';window.open('leave.html?id='+encodeURIComponent(id.trim()),'_blank');}
 </script>
 </body>
 </html>

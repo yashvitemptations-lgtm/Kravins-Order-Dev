@@ -65,9 +65,10 @@ h2{font-size:15px;margin:2px 0 8px}h3{font-size:13px;margin:10px 0 6px;color:#cb
   <div id="body"></div>
 </div>
 </div>
+<script src="xlsx-mini.js"></script>
 <script>
 const SCRIPT_URL='https://script.google.com/macros/s/AKfycbx-T8fM92q3ZevXZO46Y3syz4xGSy5TbjwF04p35dmgTdwE7araZxSbMkZA3s-26o0j/exec';
-const EXPECTED_APP_VERSION='2026.12.24-dev11';
+const EXPECTED_APP_VERSION='2026.12.24-dev12';
 // The PIN lives only in memory for this page - never in browser storage.
 const S={uid:'',pin:'',st:null,perms:[],isAdmin:false,tab:'emp',empSel:null,empHist:[],salEmp:'',salRows:[],newEmp:false,tplEdit:null,compEdit:null};
 const LE={}; // line editors
@@ -360,7 +361,7 @@ async function attMonthLoad(){
 }
 /* team */
 async function attTeam(){
-  attBody('<div class="card"><div class="row"><input id="a_month" type="month" value="'+esc(AS.month)+'" style="max-width:170px"><button class="btn" data-x="atshow">Show</button><button class="btn g" data-x="atcsv">Download CSV</button></div></div><div id="attT"><div class="k">Loading…</div></div>');
+  attBody('<div class="card"><div class="row"><input id="a_month" type="month" value="'+esc(AS.month)+'" style="max-width:170px"><button class="btn" data-x="atshow">Show</button><button class="btn g" data-x="atcsv">Download CSV</button><button class="btn g" data-x="atxlsx">⬇ Download Excel</button></div></div><div id="attT"><div class="k">Loading…</div></div>');
   const d=await call({action:'hrAttSummary',month:AS.month},false);if(!d)return;AS.team=d;
   document.getElementById('attT').innerHTML='<div class="card tw"><table><tr><th>ID</th><th>Name</th><th>Policy</th><th>Present</th><th>Paid leave</th><th>Unpaid</th><th>Absent</th><th>Late</th><th>LOP days</th><th>Payable</th><th>Waiting</th></tr>'
    +d.rows.map(r=>{const s=r.summary;return '<tr class="cl" data-x="aopen" data-v="'+esc(r.empId)+'"><td>'+esc(r.empId)+'</td><td>'+esc(r.name)+'</td><td>'+esc(r.policy)+'</td><td>'+fmt(s.present)+'</td><td>'+fmt(s.paidLeave)+'</td><td>'+fmt(s.unpaidLeave)+'</td><td>'+fmt(s.absent)+'</td><td>'+s.lateMarks+'</td><td>'+fmt(s.lopDays)+'</td><td><b>'+fmt(s.payableDays)+'</b></td><td>'+(r.pending?'<span class="chip y">'+r.pending+'</span>':'')+'</td></tr>';}).join('')+'</table><div class="k">Counts run up to today. Click a row for the month view.</div></div>';
@@ -429,6 +430,23 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-x]')
   else if(x==='aopen'){AS.emp=v;AS.sub='month';render();}
   else if(x==='atshow'){AS.month=gv('a_month')||AS.month;attTeam();}
   else if(x==='atcsv'&&AS.team){csv('attendance-'+AS.team.month+'.csv',[['EmpID','Name','Policy','Present','Paid leave','Unpaid leave','Absent','Holidays','Weekly off','Late marks','LOP days','Payable days']].concat(AS.team.rows.map(r=>{const s=r.summary;return [r.empId,r.name,r.policy,s.present,s.paidLeave,s.unpaidLeave,s.absent,s.holidays,s.weeklyOff,s.lateMarks,s.lopDays,s.payableDays];})));call({action:'hrExportLog',what:'attendance-'+AS.team.month,rows:AS.team.rows.length},false);}
+  else if(x==='atxlsx'){const mo=gv('a_month')||AS.month;msg('Preparing the Excel file…');const d=await call({action:'hrAttExport',month:mo},false);if(!d)return;
+    const dn=d.dates.map(x=>x.slice(8)),LBL={P:'P',PC:'P*',A:'A',L:'L',HL:'½L',H:'H',WO:'off',HD:'½P',TODAY:'?',FUT:'',NA:'-'},ST={P:'ok',PC:'ok',HD:'ok',A:'bad',L:'leave',HL:'leave',H:'hol',WO:'off',TODAY:'warn'};
+    const sum=[['EmpID','Name','Designation','Department','Reports to','Policy','Present','Paid leave','Unpaid leave','Absent','Holidays','Weekly off','Late marks','Late deduction','Loss of pay days','Payable days']].concat(d.rows.map(r=>{const s=r.summary;return [r.empId,r.name,r.designation,r.department,r.manager,r.policy,s.present,s.paidLeave,s.unpaidLeave,s.absent,s.holidays,s.weeklyOff,s.lateMarks,s.lateDeduction,s.lopDays,s.payableDays];}));
+    const grid=[['EmpID','Name'].concat(dn,['Present','Leave','Absent','Payable'])].concat(d.rows.map(r=>[r.empId,r.name].concat(r.codes.map(c=>LBL[c]===undefined?c:LBL[c]),[r.summary.present,r.summary.paidLeave+r.summary.unpaidLeave,r.summary.absent,r.summary.payableDays])));
+    const first=[['EmpID','Name'].concat(dn)].concat(d.rows.map(r=>[r.empId,r.name].concat(r.firstVisit)));
+    const lv=[['Request','EmpID','Name','Leave type','From','To','Days','Half day','Reason','Status','Manager','HR']].concat(d.leaves.map(r=>[r.reqId,r.empId,r.name,r.code,r.from,r.to,r.days,r.half?'Yes':'No',r.reason,r.status,r.mgrBy,r.hrBy]));
+    const co=[['Request','EmpID','Name','Date','Type','Reason','Status','Manager','HR']].concat(d.corrections.map(r=>[r.corrId,r.empId,r.name,r.date,r.type,r.reason,r.status,r.mgrBy,r.hrBy]));
+    const ho=[['Date','Holiday']].concat(d.holidays.map(h=>[h.date,h.name]));
+    const code=(r,c)=>d.rows[r-1]?d.rows[r-1].codes[c-2]:'';
+    XlsxMini.downloadXlsx('attendance-'+d.month+'.xlsx',[
+      {name:'Summary '+d.month,rows:sum,widths:[10,22,20,14,20,12,9,10,11,9,10,11,10,14,15,13],freeze:{cols:2,rows:1}},
+      {name:'Daily grid',rows:grid,widths:[10,22].concat(dn.map(()=>4.5),[9,8,8,9]),freeze:{cols:2,rows:1},styleFor:(v,r,c)=>(c>=2&&c<2+dn.length)?(ST[code(r,c)]||''):''},
+      {name:'First visit time',rows:first,widths:[10,22].concat(dn.map(()=>7)),freeze:{cols:2,rows:1}},
+      {name:'Leave requests',rows:lv,widths:[10,10,20,10,12,12,6,9,30,14,26,14]},
+      {name:'Corrections',rows:co,widths:[10,10,20,12,9,30,14,26,14]},
+      {name:'Holidays',rows:ho,widths:[12,30]}]);
+    msg('Downloaded attendance-'+d.month+'.xlsx ('+d.rows.length+' people)');}
   else if(x==='arshow'){AS.flt=gv('a_flt');attReq();}
   else if(x==='lvsave'||x==='lvnow'){const d=await call({action:'hrLeaveSave',empId:gv('n_emp'),code:gv('n_code'),from:gv('n_from'),to:gv('n_to')||gv('n_from'),half:gv('n_half')==='Y',reason:gv('n_reason'),approveNow:x==='lvnow'});if(d)attReq();}
   else if(x==='crsave'||x==='crnow'){const dates=datesBetween(gv('c_from'),gv('c_to'));if(!dates.length){msg('Choose the date',true);return;}const d=await call({action:'hrCorrSave',empId:gv('c_emp'),type:gv('c_type'),dates:dates,skipOthers:dates.length>1,reason:gv('c_reason'),approveNow:x==='crnow'});if(d)attReq();}
