@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#050a14">
+<title>Manager Console · Kravins</title>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#050a14;--s1:#0a1222;--s2:#0f1a2e;--s3:#152238;--bdr:#1e3152;--acc:#3b82f6;--grn:#22c55e;--ylw:#eab308;--red:#ef4444;--txt:#f1f5f9;--mut:#7c8aa5;--f:'Outfit',sans-serif}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{font-family:var(--f);background:var(--bg);color:var(--txt);min-height:100vh;padding:0 0 40px}
+.wrap{max-width:760px;margin:0 auto;padding:0 14px}
+.dev{background:#b91c1c;color:#fff;text-align:center;font:800 11px var(--f);padding:4px;letter-spacing:.5px}
+.hdr{padding:14px 0 10px;display:flex;align-items:center;gap:10px;justify-content:space-between}
+.hdr h1{font-size:18px;font-weight:800}.hdr .sub{font-size:11px;color:var(--mut)}
+.card{background:var(--s2);border:1px solid var(--bdr);border-radius:14px;padding:12px 14px;margin-bottom:10px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
+.k{font-size:11px;color:var(--mut)}.v{font-size:22px;font-weight:900;margin-top:2px}
+input,button{font:inherit}
+input{width:100%;background:var(--s3);border:1px solid var(--bdr);color:var(--txt);border-radius:10px;padding:11px 12px;font-size:15px;margin-bottom:10px}
+.btn{background:var(--acc);color:#fff;border:0;border-radius:10px;padding:11px 16px;font-weight:800;font-size:14px;cursor:pointer;width:100%}
+.btn.sm{width:auto;padding:7px 12px;font-size:12px}
+.chip{display:inline-block;font-size:9.5px;font-weight:800;padding:2px 7px;border-radius:8px;border:1px solid var(--bdr);margin-right:3px}
+table{width:100%;border-collapse:collapse;font-size:12.5px}th{color:var(--mut);font-weight:600;text-align:left;padding:5px 4px;border-bottom:1px solid var(--bdr)}
+td{padding:6px 4px;border-bottom:1px solid var(--bdr)}td.n,th.n{text-align:right}
+h3{font-size:13px;margin:4px 0 8px;color:#cbd5e1}
+.bar{height:8px;border-radius:6px;background:var(--s3);overflow:hidden}.bar>div{height:100%;background:linear-gradient(90deg,var(--acc),var(--grn))}
+.err{color:#fca5a5;font-size:13px;margin:6px 0}
+#ver{background:#92400e;color:#fff;text-align:center;font:700 12px var(--f);padding:6px 10px}
+</style>
+</head>
+<body>
+<div class="dev">DEV TEST VERSION — not the live app</div>
+<div class="wrap">
+<div id="login" style="padding-top:40px;max-width:360px;margin:0 auto">
+  <h1 style="font-size:22px;font-weight:800;margin-bottom:4px">Manager Console</h1>
+  <div class="k" style="margin-bottom:16px">For Area Sales Managers, Regional Heads and other managers.</div>
+  <input id="lid" placeholder="Your manager ID (e.g. E003)" autocomplete="username" autocapitalize="characters">
+  <input id="lpin" type="password" inputmode="numeric" placeholder="PIN" autocomplete="current-password">
+  <button class="btn" onclick="doLogin()">Login →</button>
+  <div id="lerr" class="err"></div>
+</div>
+<div id="app" style="display:none">
+  <div class="hdr"><div><h1 id="who">…</h1><div class="sub" id="whoSub"></div></div><button class="btn sm" onclick="logout()" style="background:var(--s3)">Logout</button></div>
+  <div style="display:flex;gap:8px;align-items:center;margin-bottom:10px"><div class="k">Month</div><input id="per" type="month" style="width:auto;margin:0;padding:7px 10px" onchange="load()"><div class="k" id="asof" style="margin-left:auto"></div></div>
+  <div id="msg" class="k" style="margin-bottom:8px"></div>
+  <div id="body"></div>
+</div>
+</div>
+<script>
+const SCRIPT_URL='https://script.google.com/macros/s/AKfycbx-T8fM92q3ZevXZO46Y3syz4xGSy5TbjwF04p35dmgTdwE7araZxSbMkZA3s-26o0j/exec';
+const EXPECTED_APP_VERSION='2026.12.22-dev7';
+let ID='',PIN='',busy=false;
+const esc=x=>String(x==null?'':x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const rs=v=>'₹'+Number(v||0).toLocaleString('en-IN',{maximumFractionDigits:0});
+const ST={ESTIMATED:['Estimated','#60a5fa'],VERIFIED:['Verified','#22c55e'],SUBMITTED:['Submitted','#eab308'],APPROVED:['Approved','#22c55e'],HELD:['Held','#f97316'],PAYABLE:['Payable','#22c55e'],PAID:['Paid','#22c55e'],REJECTED:['Rejected','#ef4444'],REVERSED:['Reversed','#ef4444']};
+const LBL={SALES_VALUE:'sales (₹)',UNITS:'units',BOXES:'boxes',CARTONS:'cartons',ORDERS:'orders',RETAILERS_BILLED:'retailers billed',TARGET_PCT:'% of target',NEW_RETAILERS:'new retailers',NEW_DISTRIBUTORS:'new distributors'};
+async function post(b){const r=await fetch(SCRIPT_URL,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(b)});return r.json();}
+async function doLogin(){
+  const id=document.getElementById('lid').value.trim().toUpperCase(),pin=document.getElementById('lpin').value.trim(),e=document.getElementById('lerr');e.textContent='';
+  if(!id||!pin){e.textContent='Enter your ID and PIN';return;}
+  e.textContent='Checking…';
+  try{const d=await post({action:'mgrLogin',entityId:id,pin});
+    if(!d.ok){e.textContent=d.error||'Could not log in';return;}
+    ID=id;PIN=pin;document.getElementById('lpin').value='';e.textContent='';
+    document.getElementById('login').style.display='none';document.getElementById('app').style.display='block';
+    document.getElementById('who').textContent=d.name;document.getElementById('whoSub').textContent=d.levelName+' · '+d.id;
+    const t=new Date(Date.now()+330*60000);document.getElementById('per').value=t.toISOString().slice(0,7);load();
+  }catch(x){e.textContent='No connection - please try again';}
+}
+function logout(){ID='';PIN='';document.getElementById('app').style.display='none';document.getElementById('login').style.display='block';document.getElementById('body').innerHTML='';}
+async function load(){
+  if(busy)return;busy=true;const m=document.getElementById('msg');m.textContent='Loading… (this can take a few seconds)';
+  try{const d=await post({action:'mgrDashboard',entityId:ID,pin:PIN,period:document.getElementById('per').value});
+    if(!d.ok){m.textContent='⚠️ '+(d.error||'Could not load');busy=false;return;}
+    m.textContent='';document.getElementById('asof').textContent='Updated '+new Date(d.asOf).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'});render(d);
+  }catch(x){m.textContent='⚠️ No connection - tap the month to retry';}
+  busy=false;
+}
+function render(d){
+  const s=d.summary,ach=s.achievement;
+  let h=`<div class="grid">
+    <div class="card"><div class="k">Team sales</div><div class="v">${rs(s.sales)}</div></div>
+    <div class="card"><div class="k">Orders</div><div class="v">${s.orders}</div></div>
+    <div class="card"><div class="k">Salesmen in team</div><div class="v">${s.salesmen}</div></div>
+    <div class="card"><div class="k">New retailers · distributors</div><div class="v">${s.newRetailers} · ${s.newDistributors}</div></div></div>`;
+  if(s.target>0)h+=`<div class="card"><div class="k">Team target ${rs(s.target)}</div><div class="v">${ach==null?0:ach}% achieved</div><div class="bar" style="margin-top:6px"><div style="width:${Math.min(100,ach||0)}%"></div></div></div>`;
+  h+=`<h3>💰 Your incentives</h3>`;
+  if(!d.incentives.length)h+=`<div class="card k">No team incentive is running for your level this month.</div>`;
+  d.incentives.forEach(i=>{
+    const steps=['ESTIMATED','VERIFIED','SUBMITTED','APPROVED','PAYABLE','PAID'],at=steps.indexOf(i.status);
+    const chips=steps.map((x,k)=>{const lit=at>=0&&k<=at,c=ST[x][1];return `<span class="chip" style="${lit?`color:${c};border-color:${c}`:'opacity:.5'}">${ST[x][0]}</span>`;}).join('');
+    const sv=i.stored,lines=[];
+    if(sv){if(sv.approved>0)lines.push('Approved: <b>'+rs(sv.approved)+'</b>');if(sv.adjustments!==0)lines.push('Adjustments: <b>'+(sv.adjustments<0?'−':'+')+rs(Math.abs(sv.adjustments))+'</b>');
+      if(sv.paid>0)lines.push('Paid: <b style="color:var(--grn)">'+rs(sv.paid)+'</b>'+(sv.payDate?' on '+esc(sv.payDate):'')+(sv.payRef?' · ref '+esc(sv.payRef):''));else if(sv.pending>0)lines.push('To be paid: <b>'+rs(sv.pending)+'</b>');}
+    let nx='';if(i.next){nx=`<div style="font-size:12.5px;margin-top:6px">🎯 <b>${Number(i.next.needed).toLocaleString('en-IN')}</b> more to reach the next slab${Number(i.next.extraIncentive)>0?' and earn <b style="color:var(--grn)">'+rs(i.next.extraIncentive)+'</b> more':''}.</div>`;}
+    h+=`<div class="card"><div style="font-weight:800">${esc(i.name)}</div><div class="k">${esc(i.from)} to ${esc(i.to)}</div>
+      <div class="v" style="margin:6px 0">${rs(i.estimated)}</div><div>${chips}</div>${nx}
+      ${lines.length?`<div class="k" style="margin-top:6px;color:#cbd5e1">${lines.join('<br>')}</div>`:''}
+      ${i.explanation&&!i.estimated?`<div class="k" style="margin-top:6px">${esc(i.explanation)}</div>`:''}</div>`;});
+  if(d.incentives.length)h+=`<div class="k" style="margin:-4px 0 12px">Estimate only. Admin checks and approves the final amount.</div>`;
+  h+=`<h3>👥 Your team</h3><div class="card" style="padding:6px 10px"><table><tr><th>Salesman</th><th class="n">Sales</th><th class="n">Orders</th><th class="n">Shops</th><th class="n">Target</th></tr>`
+    +(d.team.length?d.team.map(t=>`<tr><td>${esc(t.name)}</td><td class="n">${rs(t.sales)}</td><td class="n">${t.orders}</td><td class="n">${t.retailers}</td><td class="n">${t.achievement==null?'–':t.achievement+'%'}</td></tr>`).join(''):'<tr><td colspan="5" class="k">No salesmen are mapped under you for this month.</td></tr>')+`</table></div>`;
+  h+=`<h3>📦 Products</h3><div class="card" style="padding:6px 10px"><table><tr><th>Product</th><th class="n">Qty</th><th class="n">Sales</th></tr>`
+    +(d.products.length?d.products.map(p=>`<tr><td>${esc(p.name)}</td><td class="n">${Number(p.qty).toLocaleString('en-IN')}</td><td class="n">${rs(p.value)}</td></tr>`).join(''):'<tr><td colspan="3" class="k">No orders in this month.</td></tr>')+`</table></div>`;
+  h+=`<h3>🚚 Distributors</h3><div class="card" style="padding:6px 10px"><table><tr><th>Distributor</th><th class="n">Sales</th></tr>`
+    +(d.distributors.length?d.distributors.map(x=>`<tr><td>${esc(x.id)}</td><td class="n">${rs(x.sales)}</td></tr>`).join(''):'<tr><td colspan="2" class="k">–</td></tr>')+`</table></div>
+    <div class="k" style="margin-top:6px">${esc(d.note)}</div>`;
+  document.getElementById('body').innerHTML=h;
+}
+async function checkAppVersion(){
+  try{const r=await fetch(SCRIPT_URL+'?action=version&t='+Date.now());const d=await r.json();let b=document.getElementById('ver');
+    if(d&&d.version&&d.version!==EXPECTED_APP_VERSION){if(!b){b=document.createElement('div');b.id='ver';document.body.insertBefore(b,document.body.firstChild.nextSibling);}
+      b.innerHTML='⚠️ Software update pending — this page expects <b>'+EXPECTED_APP_VERSION+'</b> but the server is <b>'+esc(d.version)+'</b>. You can keep working; tell your admin.';}
+    else if(b)b.remove();}catch(e){}
+}
+setTimeout(checkAppVersion,2500);
+document.getElementById('lpin').addEventListener('keydown',e=>{if(e.key==='Enter')doLogin();});
+</script>
+</body>
+</html>

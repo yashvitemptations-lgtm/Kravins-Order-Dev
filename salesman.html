@@ -1503,7 +1503,19 @@ function renderIncentives(d){
       <div style="font-size:12px;margin-top:6px">🎯 Add <b>${incFmt(ty,i.next.needed)}</b> ${incEsc((INC_LABEL[ty]||'').toLowerCase())} more to reach the next slab${Number(i.next.extraIncentive)>0?` and earn <b style="color:var(--grn)">₹${Number(i.next.extraIncentive).toLocaleString('en-IN')} more</b>`:''}.</div></div>`;
     }else if(Number(i.estimated)>0){next='<div style="font-size:12px;margin-top:8px;color:var(--grn)">🏆 You are on the top slab.</div>';}
     const why=Number(i.estimated)===0&&i.explanation?`<div style="font-size:11.5px;color:var(--mut);margin-top:6px">${incEsc(i.explanation)}</div>`:'';
-    const adm=i.stored?`<div style="font-size:11px;color:var(--mut);margin-top:6px">Admin's calculation: <b>₹${Number(i.stored.amount).toLocaleString('en-IN')}</b> (${incEsc((INC_STATUS[i.stored.status]||[i.stored.status])[0])})</div>`:'';
+    const money=v=>'₹'+Number(v||0).toLocaleString('en-IN');
+    let adm='';
+    if(i.stored){const sv=i.stored,steps=['ESTIMATED','VERIFIED','SUBMITTED','APPROVED','PAYABLE','PAID'],at=steps.indexOf(sv.status);
+      const chips=steps.map((x,k)=>{const lit=at>=0?k<=at:false,c=(INC_STATUS[x]||[x,'#60a5fa'])[1],lbl=(INC_STATUS[x]||[x])[0];return `<span style="font-size:9.5px;font-weight:800;padding:2px 7px;border-radius:8px;border:1px solid ${lit?c:'var(--bdr)'};color:${lit?c:'var(--mut)'};opacity:${lit?1:.55}">${incEsc(lbl)}</span>`;}).join(' ');
+      const held=sv.status==='HELD'||sv.status==='REJECTED'||sv.status==='REVERSED'?`<div style="font-size:11.5px;color:var(--ylw);margin-top:5px">Status: <b>${incEsc((INC_STATUS[sv.status]||[sv.status])[0])}</b> — please ask Admin if you have a question.</div>`:'';
+      const lines=[];
+      if(Number(sv.approved)>0)lines.push(`Approved by Admin: <b>${money(sv.approved)}</b>`);
+      if(Number(sv.adjustments)!==0)lines.push(`Adjustments: <b>${Number(sv.adjustments)<0?'−':'+'}${money(Math.abs(sv.adjustments))}</b>`);
+      if(Number(sv.approved)>0&&Number(sv.adjustments)!==0)lines.push(`Net: <b>${money(sv.net)}</b>`);
+      if(Number(sv.paid)>0)lines.push(`Paid: <b style="color:var(--grn)">${money(sv.paid)}</b>${sv.payDate?` on ${incEsc(sv.payDate)}`:''}${sv.payRef?` · ref ${incEsc(sv.payRef)}`:''}`);
+      else if(Number(sv.pending)>0)lines.push(`To be paid: <b>${money(sv.pending)}</b>`);
+      adm=`<div style="margin-top:8px;border-top:1px dashed var(--bdr);padding-top:7px"><div style="display:flex;gap:4px;flex-wrap:wrap">${chips}</div>${held}
+        <div style="font-size:11.5px;color:var(--mut);margin-top:6px">Admin's calculation: <b>${money(sv.amount)}</b>${lines.length?'<br>'+lines.join('<br>'):''}</div></div>`;}
     const pay=i.paymentRule==='FULLY_PAID'?' · only fully paid bills':'';
     return `<div style="background:var(--s2);border:1px solid var(--bdr);border-radius:14px;padding:12px 14px;margin-bottom:10px">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px"><div><div style="font-size:14px;font-weight:800">${incEsc(i.name)}</div>
@@ -4223,7 +4235,7 @@ function refreshNearby(){
 
 
 // ═══ VERSION CHECK (non-blocking banner) ═══
-const EXPECTED_APP_VERSION='2026.12.22-dev6';
+const EXPECTED_APP_VERSION='2026.12.22-dev7';
 async function checkAppVersion(){
   try{
     const r=await fetch(SCRIPT_URL+'?action=version&t='+Date.now());const d=await r.json();

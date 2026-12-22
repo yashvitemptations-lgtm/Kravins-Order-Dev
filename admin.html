@@ -1073,6 +1073,7 @@ select.finp{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3
         <button class="sbtn" id="iaT-wf" onclick="iaSub('wf')">Approvals &amp; payout</button>
         <button class="sbtn" id="iaT-st" onclick="iaSub('st')">Statement</button>
         <button class="sbtn" id="iaT-li" onclick="iaSub('li')">Liability</button>
+        <button class="sbtn" id="iaT-ap" onclick="iaSub('ap')">New distributors</button>
       </div>
       <div id="iaMsg" style="font-size:12px;margin:6px 0"></div>
       <div id="iaView"></div>
@@ -4427,7 +4428,7 @@ const SCH={list:null,prods:null,editing:null,sub:'list',makerChecker:false};
 const INCA={list:null,sub:'list',edit:null,sms:null,sims:null,manual:false,mc:false};
 const iaE=t=>String(t==null?'':t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const iaInr=n=>'₹'+Number(n||0).toLocaleString('en-IN',{maximumFractionDigits:2});
-const IA_METRIC={SALES_VALUE:'Sales value (₹)',UNITS:'Units sold',BOXES:'Boxes sold',CARTONS:'Cartons sold',ORDERS:'Number of orders',RETAILERS_BILLED:'Shops billed',TARGET_PCT:'Target achievement %',NEW_RETAILERS:'New shops added'};
+const IA_METRIC={SALES_VALUE:'Sales value (₹)',UNITS:'Units sold',BOXES:'Boxes sold',CARTONS:'Cartons sold',ORDERS:'Number of orders',RETAILERS_BILLED:'Shops billed',TARGET_PCT:'Target achievement %',NEW_RETAILERS:'New shops added',NEW_DISTRIBUTORS:'New distributors appointed'};
 const IA_BASIS={BOOKED:'Orders booked',ACCEPTED:'Orders accepted by distributor',DISPATCHED:'Orders dispatched'};
 const IA_PERIOD={DAILY:'Daily',WEEKLY:'Weekly',MONTHLY:'Monthly',QUARTERLY:'Quarterly',HALF:'Half-yearly',ANNUAL:'Annual'};
 const IA_REWARD={SLAB_FIXED:'Slabs - fixed amount per slab',SLAB_PERCENT:'Slabs - % of sales',SLAB_PER_UNIT:'Slabs - rate per unit',FIXED_IF_MET:'One fixed amount when target is reached',PER_UNIT:'Rate per unit / box / carton',EVERY_N:'Amount for every N units',PERCENT:'% of sales (optionally only above a target)'};
@@ -4458,7 +4459,7 @@ async function iaLoad(){
   if(!INCA.sms){try{const r=await fetch(SCRIPT_URL+'?action=salesmen&t='+Date.now());const x=await r.json();INCA.sms=(x.salesmen||[]).filter(s=>s.active!==false);}catch(e){INCA.sms=[];}}
   iaRender();
 }
-function iaSub(k){INCA.sub=k;['list','build','res','wf','st','li'].forEach(x=>document.getElementById('iaT-'+x).classList.toggle('pri',x===k));iaRender();}
+function iaSub(k){INCA.sub=k;['list','build','res','wf','st','li','ap'].forEach(x=>document.getElementById('iaT-'+x).classList.toggle('pri',x===k));iaRender();}
 function iaRender(){
   const v=document.getElementById('iaView');
   if(INCA.sub==='list')v.innerHTML=iaListHtml();
@@ -4466,6 +4467,7 @@ function iaRender(){
   else if(INCA.sub==='wf'){v.innerHTML=iaWfHtml();iaWfLoad();}
   else if(INCA.sub==='st'){v.innerHTML=iaStHtml();}
   else if(INCA.sub==='li'){v.innerHTML=iaLiHtml();}
+  else if(INCA.sub==='ap'){v.innerHTML=iaApHtml();iaApLoad();}
   else v.innerHTML=iaResHtml();
 }
 // ── plain-language description of a definition (shown before anyone activates it) ──
@@ -4543,7 +4545,7 @@ function iaBuildHtml(){
    +'<label style="font-size:11.5px;margin-left:10px"><input type="radio" name="iaWho" id="iaWhoSel" '+(sel.length?'checked':'')+' onchange="iaGen()"> Selected salesmen</label>'
    +'<label style="font-size:11.5px;margin-left:10px"><input type="radio" name="iaWho" id="iaWhoTeam" '+(tm.level?'checked':'')+' onchange="iaGen()"> Team heads (by level, paid on their team\'s sales)</label>'
    +'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">'+L('Level that receives it','<select id="iaTeamLvl" onchange="document.getElementById(\'iaWhoTeam\').checked=true;iaGen()" style="'+IA_INP+'">'+(INCA.levels||[]).map(l=>'<option value="'+iaE(l.code)+'"'+(l.code===tm.level?' selected':'')+'>'+iaE(l.name)+' ('+iaE(l.code)+')</option>').join('')+'</select>')
-   +L('Which team counts','<select id="iaTeamMap" onchange="iaGen()" style="'+IA_INP+'"><option value="PERIOD_START"'+(tm.mapping!=='TRANSACTION_DATE'?' selected':'')+'>Team as it was on the first day of the period</option><option value="TRANSACTION_DATE"'+(tm.mapping==='TRANSACTION_DATE'?' selected':'')+'>Team as it was on each order date</option></select>')+'</div>'
+   +L('Which team counts','<select id="iaTeamMap" onchange="iaGen()" style="'+IA_INP+'"><option value="PERIOD_START"'+(tm.mapping!=='TRANSACTION_DATE'&&tm.mapping!=='TERRITORY_SHARE'?' selected':'')+'>Team as it was on the first day of the period</option><option value="TRANSACTION_DATE"'+(tm.mapping==='TRANSACTION_DATE'?' selected':'')+'>Team as it was on each order date</option><option value="TERRITORY_SHARE"'+(tm.mapping==='TERRITORY_SHARE'?' selected':'')+'>Shared territories: each manager gets his % of every order in the territory (set in Structure → Territories)</option></select>')+'</div>'
    +'<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:4px">'+(INCA.sms||[]).map(x=>'<label style="font-size:11.5px"><input type="checkbox" class="iaSm" value="'+iaE(x.id)+'" '+(sel.includes(x.id)?'checked':'')+' onchange="document.getElementById(\'iaWhoSel\').checked=true;iaGen()"> '+iaE(x.name)+' ('+iaE(x.id)+')</label>').join('')+'</div></div>'
    +'<div style="margin-top:10px;border-top:1px solid var(--bdr);padding-top:8px"><b style="font-size:12px">What is measured</b>'
    +'<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px;margin-top:6px">'
@@ -4552,6 +4554,7 @@ function iaBuildHtml(){
    +L('Only these product codes (optional)','<input id="iaSk" value="'+iaE((f.skus||[]).join(', '))+'" oninput="iaGen()" style="'+IA_INP+'">')
    +L('For target %: percentage of','<select id="iaOf" onchange="iaGen()" style="'+IA_INP+'">'+iaOpt({SALES_VALUE:'Sales value',BOXES:'Boxes',CARTONS:'Cartons',UNITS:'Units'},m0.of||'SALES_VALUE')+'</select>')
    +L('New shops: minimum first order (₹, optional)','<input id="iaMf" type="number" value="'+iaE(m0.minFirstOrder||'')+'" oninput="iaGen()" style="'+IA_INP+'">')
+   +L('New distributors: count only when these are done','<div style="display:flex;flex-direction:column;gap:2px;font-size:11.5px">'+[['APPROVED','Approved by admin'],['AGREEMENT','Agreement completed'],['FIRST_ORDER','First order placed'],['FIRST_DISPATCH','First dispatch done']].map(x=>'<label><input type="checkbox" class="iaRq" value="'+x[0]+'" '+((m0.require||[]).includes(x[0])?'checked':'')+' onchange="iaGen()"> '+x[1]+'</label>').join('')+'<span style="opacity:.65">New distributor min. first order uses the box on the left.</span></div>')
    +'</div></div>'
    +'<div style="margin-top:10px;border-top:1px solid var(--bdr);padding-top:8px"><b style="font-size:12px">What is paid</b>'
    +'<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px;margin-top:6px">'
@@ -4588,7 +4591,8 @@ function iaGen(){
   const mt=document.getElementById('iaMt').value,met={type:mt},fl=csv('iaFl'),sk=csv('iaSk'),flt={};
   if(fl.length)flt.flavours=fl;if(sk.length)flt.skus=sk;if(Object.keys(flt).length)met.filter=flt;
   if(mt==='TARGET_PCT')met.of=document.getElementById('iaOf').value;
-  if(mt==='NEW_RETAILERS'&&num('iaMf'))met.minFirstOrder=num('iaMf');
+  if((mt==='NEW_RETAILERS'||mt==='NEW_DISTRIBUTORS')&&num('iaMf'))met.minFirstOrder=num('iaMf');
+  if(mt==='NEW_DISTRIBUTORS'){const rq=Array.from(document.querySelectorAll('.iaRq:checked')).map(x=>x.value);if(rq.length)met.require=rq;}
   const rt=document.getElementById('iaRt').value,b={type:rt,metric:'m'};
   if(rt.startsWith('SLAB_')){b.slabs=document.getElementById('iaSl').value.split('\n').map(l=>l.split('=')).filter(p=>p.length===2&&p[0].trim()!==''&&p[1].trim()!=='').map(p=>({from:Number(p[0]),value:Number(p[1])}));
     if(rt!=='SLAB_FIXED')b.method=document.getElementById('iaMe').value;}
@@ -4624,6 +4628,42 @@ async function iaSim(){
   iaMsg('Nothing was saved. This is only a trial.',true);
   document.getElementById('iaSimOut').innerHTML=iaTable(d.results,d.period,d.total);
 }
+
+// ── New-distributor appointments: who appointed which distributor, and when it was approved / agreed ──
+const IA_APINP='padding:7px;border-radius:7px;border:1px solid var(--bdr);background:var(--bg);color:var(--txt);font-size:12px';
+function iaApHtml(){
+  const emps=[].concat((INCA.sms||[]).map(x=>[x.id,x.name+' (salesman)']),Object.keys(INCA.orgNames||{}).filter(id=>!(INCA.sms||[]).some(s=>s.id===id)).map(id=>[id,INCA.orgNames[id]]));
+  return '<div style="font-size:12px;margin-bottom:8px;max-width:640px">Record every new distributor here: who appointed him and when he was approved. An incentive on <b>New distributors appointed</b> counts him once, for one employee, in the month he meets every condition you ticked in the incentive.</div>'
+  +'<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;max-width:760px">'
+  +'<label style="font-size:11px">Distributor ID<input id="apD" list="apDL" placeholder="e.g. D002" style="'+IA_APINP+';width:100%"><datalist id="apDL"></datalist></label>'
+  +'<label style="font-size:11px">Appointed by<select id="apBy" style="'+IA_APINP+';width:100%"><option value="">- choose -</option>'+emps.map(x=>'<option value="'+iaE(x[0])+'">'+iaE(x[1])+'</option>').join('')+'</select></label>'
+  +'<label style="font-size:11px">Appointment date<input id="apAt" type="date" style="'+IA_APINP+';width:100%"></label>'
+  +'<label style="font-size:11px">Approved on (optional)<input id="apOk" type="date" style="'+IA_APINP+';width:100%"></label>'
+  +'<label style="font-size:11px">Agreement signed on (optional)<input id="apAg" type="date" style="'+IA_APINP+';width:100%"></label>'
+  +'<label style="font-size:11px">Status<select id="apSt" style="'+IA_APINP+';width:100%"><option>Active</option><option>Withdrawn</option><option>Rejected</option></select></label>'
+  +'<label style="font-size:11px">Reason (only when changing who gets the credit)<input id="apRe" style="'+IA_APINP+';width:100%"></label>'
+  +'<label style="font-size:11px">Notes<input id="apNo" style="'+IA_APINP+';width:100%"></label></div>'
+  +'<button class="sbtn pri" style="margin-top:8px" onclick="iaApSave()">Save appointment</button>'
+  +'<div id="apList" style="margin-top:12px;font-size:12px">Loading…</div>';
+}
+async function iaApLoad(){
+  const d=await iaCall({action:'incAppointList'});const box=document.getElementById('apList');if(!box)return;
+  if(!d.ok){box.innerHTML='<span style="color:#f87171">'+iaE(d.error)+'</span>';return;}
+  INCA.ap=d.rows;const dl=document.getElementById('apDL');if(dl)dl.innerHTML=(d.distributorsWithOrders||[]).map(x=>'<option value="'+iaE(x)+'">').join('');
+  const nm=Object.assign({},INCA.orgNames||{});(INCA.sms||[]).forEach(s=>nm[s.id]=s.name);
+  box.innerHTML=d.rows.length?'<table style="width:100%;max-width:780px;border-collapse:collapse"><tr style="text-align:left;opacity:.7"><th>Distributor</th><th>Appointed by</th><th>Appointed</th><th>Approved</th><th>Agreement</th><th>Status</th><th></th></tr>'
+   +d.rows.map((r,i)=>'<tr style="border-top:1px solid var(--bdr)"><td><b>'+iaE(r.distId)+'</b></td><td>'+iaE(nm[r.appointedBy]||r.appointedBy)+'</td><td>'+iaE(r.appointedDate)+'</td><td>'+iaE(r.approvedDate||'-')+'</td><td>'+iaE(r.agreementDate||'-')+'</td><td>'+iaE(r.status)+'</td><td><button class="sbtn" onclick="iaApEdit('+i+')">Edit</button></td></tr>').join('')+'</table>'
+   :'<span style="opacity:.7">No distributor recorded yet.</span>';
+}
+function iaApEdit(i){const r=(INCA.ap||[])[i];if(!r)return;const set=(id,v)=>{document.getElementById(id).value=v||'';};
+  set('apD',r.distId);set('apBy',r.appointedBy);set('apAt',r.appointedDate);set('apOk',r.approvedDate);set('apAg',r.agreementDate);set('apSt',r.status);set('apNo',r.notes);set('apRe','');window.scrollTo({top:0,behavior:'smooth'});}
+async function iaApSave(){
+  const a=iaActor();if(!a){iaMsg('Please type your name at the top first',false);return;}
+  const v=id=>document.getElementById(id).value.trim();
+  const d=await iaCall({action:'incAppointSave',actor:a,appointment:{distId:v('apD'),appointedBy:v('apBy'),appointedDate:v('apAt'),approvedDate:v('apOk'),agreementDate:v('apAg'),status:v('apSt'),notes:v('apNo'),reason:v('apRe')}});
+  if(!d.ok){iaMsg(d.error,false);return;}iaMsg(d.message,true);iaApLoad();
+}
+
 function iaTable(rows,period,total){
   if(!rows.length)return '<div style="opacity:.7">No salesman matches.</div>';
   return '<div style="font-size:11px;opacity:.7;margin-bottom:4px">Period '+iaE(period)+'</div><div style="overflow-x:auto"><table style="width:100%;font-size:12px;border-collapse:collapse"><tr style="text-align:left;opacity:.7"><th>Salesman</th><th>Measured</th><th style="text-align:right">Incentive</th><th>Why / next slab</th></tr>'
@@ -4853,7 +4893,20 @@ function orgPeople(on){
    +'<select id="orgL" onchange="orgFillParent()" style="padding:7px;border-radius:7px;border:1px solid var(--bdr);background:var(--bg);color:var(--txt)">'+lvOpts+'</select>'
    +'<select id="orgP" style="padding:7px;border-radius:7px;border:1px solid var(--bdr);background:var(--bg);color:var(--txt)"></select>'
    +'<input id="orgFrom" type="date" value="'+oE(on)+'" style="padding:7px;border-radius:7px;border:1px solid var(--bdr);background:var(--bg);color:var(--txt)">'
-   +'<button class="sbtn pri" onclick="orgAdd()">Add</button></div></div>';
+   +'<button class="sbtn pri" onclick="orgAdd()">Add</button></div></div>'
+   +'<div style="margin-top:12px;border-top:1px solid var(--bdr);padding-top:10px"><b style="font-size:12px">Manager console access</b>'
+   +'<div style="font-size:11px;opacity:.7;margin:3px 0 6px">Give a manager (ASM, Regional Head, ...) a PIN to open the Manager Console (manager.html) with their own ID. Salesmen already have their own console.</div>'
+   +'<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">'
+   +'<select id="orgAcc" style="padding:7px;border-radius:7px;border:1px solid var(--bdr);background:var(--bg);color:var(--txt)">'+rows.filter(r=>r.linkType!=='SALESMAN').map(r=>'<option value="'+oE(r.entityId)+'">'+oE(r.name)+' ('+oE(r.entityId)+')</option>').join('')+'</select>'
+   +'<input id="orgAccPin" type="password" inputmode="numeric" autocomplete="new-password" placeholder="New PIN (4-8 digits)" style="padding:7px;border-radius:7px;border:1px solid var(--bdr);background:var(--bg);color:var(--txt)">'
+   +'<button class="sbtn pri" onclick="orgAccSave(true)">Set PIN</button><button class="sbtn" onclick="orgAccSave(false)">Switch access off</button></div></div>';
+}
+async function orgAccSave(on){
+  const a=oActor();if(!a){orgMsg('Please type your name at the top first',false);return;}
+  const id=document.getElementById('orgAcc').value,pin=document.getElementById('orgAccPin').value.trim();
+  if(on&&!pin){orgMsg('Type a PIN of 4 to 8 digits',false);return;}
+  const d=await oCall({action:'orgSetAccess',actor:a,entityId:id,newPin:on?pin:'',active:on});
+  document.getElementById('orgAccPin').value='';if(!d.ok){orgMsg(d.error,false);return;}orgMsg(d.message,true);
 }
 function orgFillParent(){const l=document.getElementById('orgL'),p=document.getElementById('orgP');if(!l||!p)return;p.innerHTML=orgOptions(document.getElementById('orgAsOn').value,l.value,'');}
 setTimeout(()=>{},0);
@@ -5198,7 +5251,7 @@ async function loadAudit(){
 
 
 // ═══ VERSION CHECK (non-blocking banner) ═══
-const EXPECTED_APP_VERSION='2026.12.22-dev6';
+const EXPECTED_APP_VERSION='2026.12.22-dev7';
 async function checkAppVersion(){
   try{
     const r=await fetch(SCRIPT_URL+'?action=version&t='+Date.now());const d=await r.json();

@@ -1349,10 +1349,32 @@ async function openOrder(oid){
   }else if(o.status==='Dispatched'){
     acts=`<button class="btn warn" onclick="showDispatch(true)">✏️ Update Dispatch</button>`;
   }
+  if(o.status==='Accepted'||o.status==='Dispatched')acts+=`<span id="paidBox" style="display:contents"></span>`;
   acts+=`<button class="btn ghost" onclick="document.getElementById('audit-wrap').style.display=document.getElementById('audit-wrap').style.display==='none'?'block':'none'">📋 History</button>`;
   document.getElementById('om-actions').innerHTML=acts;
+  if(o.status==='Accepted'||o.status==='Dispatched'){renderPaidBox();refreshPaidMap().then(renderPaidBox);}
   document.getElementById('orderOv').classList.add('on');
   loadAudit(oid);
+}
+
+// ── "Mark as paid": one button, no amounts. The order then counts as a fully paid bill for incentives that ask for it.
+window._paidMap=window._paidMap||{};
+async function refreshPaidMap(){try{const r=await fetch(`${SCRIPT_URL}?action=distPaid&distId=${encodeURIComponent(distId)}&t=${Date.now()}`);const d=await r.json();if(d.ok)window._paidMap=d.paid||{};}catch(e){}}
+function renderPaidBox(){
+  const b=document.getElementById('paidBox');if(!b||!curOrder)return;
+  const paid=window._paidMap[curOrder.oid];
+  b.innerHTML=paid?`<button class="btn ghost" id="paidBtn" onclick="markPaid(false)">✅ Paid · tap to undo</button>`:`<button class="btn success" id="paidBtn" onclick="markPaid(true)">💰 Mark as paid</button>`;
+}
+async function markPaid(paid){
+  const btn=document.getElementById('paidBtn');if(!btn||!curOrder)return;
+  if(!window._dpin){alert('Please log in again.');return;}
+  btn.disabled=true;const old=btn.textContent;btn.textContent='Saving…';
+  try{
+    const r=await fetch(SCRIPT_URL,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({action:'distMarkPaid',orderId:curOrder.oid,distId,distName,pin:window._dpin,paid})});
+    const d=await r.json();
+    if(d.ok){window._paidMap[curOrder.oid]=paid;renderPaidBox();}
+    else{btn.disabled=false;btn.textContent=old;if(typeof toast==='function')toast('⚠️ '+(d.error||'Could not save'));else alert(d.error||'Could not save');}
+  }catch(e){btn.disabled=false;btn.textContent=old;if(typeof toast==='function')toast('⚠️ No connection - please try again');else alert('No connection - please try again');}
 }
 
 async function loadAudit(oid){
@@ -1714,7 +1736,7 @@ async function dispatchFree(i,j){
 }
 
 // ═══ VERSION CHECK (non-blocking banner) ═══
-const EXPECTED_APP_VERSION='2026.12.22-dev6';
+const EXPECTED_APP_VERSION='2026.12.22-dev7';
 async function checkAppVersion(){
   try{
     const r=await fetch(SCRIPT_URL+'?action=version&t='+Date.now());const d=await r.json();
