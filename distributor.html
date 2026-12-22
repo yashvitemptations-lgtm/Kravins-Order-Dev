@@ -1365,9 +1365,10 @@ function renderPaidBox(){
   const paid=window._paidMap[curOrder.oid];
   b.innerHTML=paid?`<button class="btn ghost" id="paidBtn" onclick="markPaid(false)">✅ Paid · tap to undo</button>`:`<button class="btn success" id="paidBtn" onclick="markPaid(true)">💰 Mark as paid</button>`;
 }
+function paidPinGo(paid){const v=(document.getElementById('paidPin')||{}).value||'';if(!v.trim())return;window._dpin=v.trim();renderPaidBox();markPaid(paid);}
 async function markPaid(paid){
   const btn=document.getElementById('paidBtn');if(!btn||!curOrder)return;
-  if(!window._dpin){alert('Please log in again.');return;}
+  if(!window._dpin){const b=document.getElementById('paidBox');if(b)b.innerHTML=`<span style="display:flex;gap:6px;align-items:center;width:100%;margin:4px 0"><input id="paidPin" type="password" inputmode="numeric" autocomplete="current-password" placeholder="Your PIN" style="flex:1;padding:9px;border-radius:8px;border:1px solid var(--bdr);background:var(--s2);color:var(--txt)"><button class="btn success" onclick="paidPinGo(${paid})">Confirm</button></span>`;return;}
   btn.disabled=true;const old=btn.textContent;btn.textContent='Saving…';
   try{
     const r=await fetch(SCRIPT_URL,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({action:'distMarkPaid',orderId:curOrder.oid,distId,distName,pin:window._dpin,paid})});
