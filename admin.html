@@ -1261,7 +1261,10 @@ select.finp{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3
     </div>
     <div id="cancelSec" style="display:none;margin-top:10px">
       <div style="font-size:10px;color:var(--red);margin-bottom:4px;text-transform:uppercase">Cancel Reason</div>
-      <textarea id="cancelReason" class="fi" placeholder="Reason..." style="width:100%;resize:none;min-height:55px"></textarea>
+      <textarea id="cancelReason" class="fi" placeholder="Reason (required)..." style="width:100%;resize:none;min-height:55px"></textarea>
+      <div style="font-size:10px;color:var(--red);margin:8px 0 4px;text-transform:uppercase">Approved by (your name)</div>
+      <input id="cancelActor" class="fi" placeholder="Your name" style="width:100%">
+      <div style="font-size:11px;color:var(--mut);margin-top:6px">Also reverses this order's scheme budget and cancels its pending free goods. Free goods already dispatched stay dispatched.</div>
       <div style="display:flex;gap:7px;margin-top:9px">
         <button class="maction cancel" onclick="confirmCancel()">⛔ Confirm Cancel</button>
         <button class="maction edit" style="flex:.5" onclick="document.getElementById('cancelSec').style.display='none'">Back</button>
@@ -2037,15 +2040,26 @@ async function saveEdit(){
 }
 
 async function confirmCancel(){
-  const reason=document.getElementById('cancelReason').value;
+  const reason=(document.getElementById('cancelReason').value||'').trim();
+  const nmEl=document.getElementById('cancelActor');
+  const actor=((nmEl&&nmEl.value)||'').trim();
+  if(!reason){toast('Please type a cancel reason','er');return;}
+  if(!actor){toast('Please type your name (approver)','er');return;}
+  try{localStorage.setItem('kravins_admin_name',actor);}catch(e){}
   const btn=document.querySelector('#cancelSec .maction.cancel');
   btn.disabled=true; btn.textContent='Cancelling…';
+  let res=null;
+  for(let a=0;a<3;a++){
+    try{const r=await fetch(SCRIPT_URL,{method:'POST',headers:{'Content-Type':'text/plain'},
+      body:JSON.stringify({action:'cancelOrderV2',orderId:modalOid,reason,actor})});res=await r.json();}catch(e){res=null;}
+    if(res&&!res.retry)break; await new Promise(r=>setTimeout(r,2500*(a+1)));
+  }
+  btn.disabled=false; btn.textContent='⛔ Confirm Cancel';
+  if(!res||!res.ok){toast('❌ Not cancelled: '+((res&&(res.error||res.reason))||'no connection')+'. Nothing was changed on screen.','er');return;}
   const idx=allOrders.findIndex(x=>x.oid===modalOid);
   if(idx>=0) allOrders[idx].status='Cancelled';
-  try{await fetch(SCRIPT_URL,{method:'POST',headers:{'Content-Type':'text/plain'},
-    body:JSON.stringify({action:'cancelOrder',orderId:modalOid,smId:modalSmId,reason,actor:'ADMIN'})});}catch(e){}
-  btn.disabled=false;
-  toast('⛔ Order cancelled','er'); closeModal('orderOv'); renderOrders(); renderOverview();
+  const extra=(res.budgetReleased||res.benefitsCancelled)?` · scheme budget released: ${res.budgetReleased}, free-goods lines cancelled: ${res.benefitsCancelled}`:'';
+  toast('⛔ Order cancelled'+extra,'er'); closeModal('orderOv'); renderOrders(); renderOverview();
 }
 
 // ═══════════════════════════════════════════════════════
@@ -4599,6 +4613,24 @@ async function loadAudit(){
   if(!d.ok){el.innerHTML=`<div class="ccard" style="color:#f87171">⚠️ ${sEsc(d.error||'Failed')}</div>`;return;}
   el.innerHTML=`<div class="ccard"><div style="font-weight:800;margin-bottom:6px">Latest changes</div><table class="stbl"><tr><th>When</th><th>Scheme</th><th>What</th><th>Who</th><th>Details</th></tr>${d.rows.map(r=>`<tr><td>${sEsc(new Date(r.time).toLocaleString('en-IN'))}</td><td>${sEsc(r.code)}</td><td>${sEsc(r.action)}</td><td>${sEsc(r.actor)}</td><td style="font-size:10.5px;color:var(--mut);word-break:break-word">${sEsc(String(r.after||r.before).slice(0,140))}</td></tr>`).join('')||'<tr><td colspan="5" style="color:var(--mut)">Nothing yet</td></tr>'}</table></div>`;
 }
+
+
+// ═══ VERSION CHECK (non-blocking banner) ═══
+const EXPECTED_APP_VERSION='2026.12.22-dev4';
+async function checkAppVersion(){
+  try{
+    const r=await fetch(SCRIPT_URL+'?action=version&t='+Date.now());const d=await r.json();
+    let b=document.getElementById('verBar');
+    if(d&&d.version&&d.version!==EXPECTED_APP_VERSION){
+      if(!b){b=document.createElement('div');b.id='verBar';b.style.cssText='background:#92400e;color:#fff;text-align:center;font:700 12px sans-serif;padding:6px 10px';
+        const first=document.body.firstElementChild;document.body.insertBefore(b,first?first.nextSibling:null);}
+      b.innerHTML='⚠️ Software update pending — this page expects <b>'+EXPECTED_APP_VERSION+'</b> but the server is <b>'+String(d.version).replace(/[<>&]/g,'')+'</b>. You can keep working; tell your admin.';
+    }else if(b){b.remove();}
+  }catch(e){}
+}
+setTimeout(checkAppVersion,3000);setInterval(checkAppVersion,300000);
+
+document.addEventListener('click',function(e){if(e.target&&e.target.closest&&e.target.closest('[onclick*="cancelSec"]')){try{var n=document.getElementById('cancelActor');if(n&&!n.value)n.value=localStorage.getItem('kravins_admin_name')||'';}catch(x){}}});
 
 </script>
   <div id="toast"></div>

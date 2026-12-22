@@ -2163,7 +2163,7 @@ async function submitOrder(){
     toast(`⏳ ${oid} NOT confirmed yet - no connection. Will retry automatically. Scheme to be confirmed.`,'in');
   }
   
-  btn.disabled=false;btn.textContent='✅  Submit Order';
+  btn.disabled=false;btn.textContent='✅  Submit Order';updatePendBar();
   clearForm(true);
   if(window._visitReturnAfterOrder){
     window._visitReturnAfterOrder=false;
@@ -2265,7 +2265,7 @@ function renderHistoryList(el, orders, offline){
     const d=dateStr?new Date(dateStr).toLocaleDateString('en-IN',{day:'numeric',month:'short'}):'-';
     const isCancelled=o.status==='Cancelled';
     const items=o.items||[];
-    const syncBadge=o.synced===false?`<span style="font-size:9px;padding:2px 6px;border-radius:10px;background:rgba(234,179,8,.12);color:var(--ylw);border:1px solid rgba(234,179,8,.2);cursor:pointer" onclick="event.stopPropagation();retrySyncOrder('${o.oid}')">⚠️ Sync</span>`:'';
+    const syncBadge=o.synced===false?`<span style="font-size:9px;padding:2px 6px;border-radius:10px;background:rgba(234,179,8,.12);color:var(--ylw);border:1px solid rgba(234,179,8,.2);cursor:pointer" onclick="event.stopPropagation();retrySyncOrder('${o.oid}')">⏳ Scheme to be confirmed · tap to sync</span>`:'';
     return `<div class="hi" onclick="openModal('${o.oid}')" style="${isCancelled?'opacity:.6':''}">
       <div class="hh"><span class="hoid">${o.oid}</span><span class="hd">${d}</span></div>
       <div class="hb">${o.bname}</div>
@@ -2685,28 +2685,53 @@ async function retrySyncOrder(oid){
     if(res.ok){
       const idx=orders.findIndex(x=>x.oid===oid);
       if(idx>=0){orders[idx].synced=true;saveOrders(orders);}
-      toast(`✅ ${oid} synced!`,'ok');
+      toast(`✅ ${oid} confirmed by server`,'ok');
       renderHistory();
-      loadDashboard();
-    }else{toast('❌ Sync failed — will retry later','er');}
+      loadDashboard();updatePendBar();
+      if(!res.duplicate)showSchemeResult(res);
+    }else if(res.retry){toast('⏳ Server busy — will retry later','in');
+    }else{const i2=orders.findIndex(x=>x.oid===oid);if(i2>=0){orders[i2].synced=null;orders[i2].error=res.error||'Rejected';saveOrders(orders);}
+      toast(`❌ ${oid} rejected: ${res.error||'error'}`,'er');renderHistory();updatePendBar();}
   }catch(e){toast('❌ No connection — will retry later','er');}
 }
 
+let _syncing=false;
 async function autoSyncPending(){
-  const orders=getOrders().filter(o=>o.synced===false&&o.status!=='Cancelled');
-  for(const o of orders){
-    try{
-      const r=await fetch(SCRIPT_URL,{method:'POST',headers:{'Content-Type':'text/plain'},
-        body:JSON.stringify({action:'submitOrderV2',order:o})});
-      const res=await r.json();
-      if(res.ok){
-        const all=getOrders();
-        const idx=all.findIndex(x=>x.oid===o.oid);
-        if(idx>=0){all[idx].synced=true;saveOrders(all);}
-      }
-    }catch(e){break;}
-  }
+  if(_syncing)return;_syncing=true;
+  try{
+    const orders=getOrders().filter(o=>o.synced===false&&o.status!=='Cancelled');
+    for(const o of orders){
+      try{
+        const r=await fetch(SCRIPT_URL,{method:'POST',headers:{'Content-Type':'text/plain'},
+          body:JSON.stringify({action:'submitOrderV2',order:o})});
+        const res=await r.json();
+        const all=getOrders();const idx=all.findIndex(x=>x.oid===o.oid);
+        if(res.ok){
+          if(idx>=0){all[idx].synced=true;saveOrders(all);}
+          toast(`✅ ${o.oid} confirmed by server`,'ok');
+          if(!res.duplicate&&res.differences&&res.differences.length)showSchemeResult(res);
+        }else if(res.retry){break;
+        }else{
+          if(idx>=0){all[idx].synced=null;all[idx].error=res.error||'Rejected';saveOrders(all);}
+          toast(`❌ ${o.oid} rejected: ${res.error||'error'}`,'er');
+        }
+      }catch(e){break;}
+    }
+  }finally{_syncing=false;updatePendBar();try{renderHistory();}catch(e){}}
 }
+function updatePendBar(){
+  const n=getOrders().filter(o=>o.synced===false&&o.status!=='Cancelled').length;
+  let b=document.getElementById('pendBar');
+  if(!n){if(b)b.remove();return;}
+  if(!b){b=document.createElement('div');b.id='pendBar';
+    b.style.cssText='background:#a16207;color:#fff;text-align:center;font:700 12px sans-serif;padding:7px 10px;cursor:pointer;position:sticky;top:0;z-index:9000';
+    b.onclick=()=>autoSyncPending();
+    const first=document.body.firstElementChild;document.body.insertBefore(b,first?first.nextSibling:null);}
+  b.innerHTML='⏳ '+n+' order'+(n>1?'s':'')+' NOT confirmed yet — schemes to be confirmed by the server. Tap to retry now.';
+}
+window.addEventListener('online',()=>autoSyncPending());
+setInterval(()=>{if(navigator.onLine!==false)autoSyncPending();},60000);
+setInterval(updatePendBar,15000);setTimeout(updatePendBar,2500);
 
 // ═══ TOAST ════════════════════════════════════════════════════════════
 let tt;
@@ -4116,6 +4141,22 @@ function refreshNearby(){
 }
 
 // ═══
+
+
+// ═══ VERSION CHECK (non-blocking banner) ═══
+const EXPECTED_APP_VERSION='2026.12.22-dev4';
+async function checkAppVersion(){
+  try{
+    const r=await fetch(SCRIPT_URL+'?action=version&t='+Date.now());const d=await r.json();
+    let b=document.getElementById('verBar');
+    if(d&&d.version&&d.version!==EXPECTED_APP_VERSION){
+      if(!b){b=document.createElement('div');b.id='verBar';b.style.cssText='background:#92400e;color:#fff;text-align:center;font:700 12px sans-serif;padding:6px 10px';
+        const first=document.body.firstElementChild;document.body.insertBefore(b,first?first.nextSibling:null);}
+      b.innerHTML='⚠️ Software update pending — this page expects <b>'+EXPECTED_APP_VERSION+'</b> but the server is <b>'+String(d.version).replace(/[<>&]/g,'')+'</b>. You can keep working; tell your admin.';
+    }else if(b){b.remove();}
+  }catch(e){}
+}
+setTimeout(checkAppVersion,3000);setInterval(checkAppVersion,300000);
 
 </script>
 </body>

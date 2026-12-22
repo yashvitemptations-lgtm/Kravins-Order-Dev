@@ -1712,6 +1712,22 @@ async function dispatchFree(i,j){
   if(res&&res.ok){toast&&toast(`✅ ${qty} × ${f.name} dispatched`,'ok');loadSchemes();}
   else{toast&&toast('❌ '+((res&&res.error)||'Not saved - check connection and try again'),'er');btn.disabled=false;btn.textContent='Dispatch';}
 }
+
+// ═══ VERSION CHECK (non-blocking banner) ═══
+const EXPECTED_APP_VERSION='2026.12.22-dev4';
+async function checkAppVersion(){
+  try{
+    const r=await fetch(SCRIPT_URL+'?action=version&t='+Date.now());const d=await r.json();
+    let b=document.getElementById('verBar');
+    if(d&&d.version&&d.version!==EXPECTED_APP_VERSION){
+      if(!b){b=document.createElement('div');b.id='verBar';b.style.cssText='background:#92400e;color:#fff;text-align:center;font:700 12px sans-serif;padding:6px 10px';
+        const first=document.body.firstElementChild;document.body.insertBefore(b,first?first.nextSibling:null);}
+      b.innerHTML='⚠️ Software update pending — this page expects <b>'+EXPECTED_APP_VERSION+'</b> but the server is <b>'+String(d.version).replace(/[<>&]/g,'')+'</b>. You can keep working; tell your admin.';
+    }else if(b){b.remove();}
+  }catch(e){}
+}
+setTimeout(checkAppVersion,3000);setInterval(checkAppVersion,300000);
+
 </script>
 </body>
 </html>
