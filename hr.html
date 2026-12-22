@@ -117,13 +117,13 @@ function vEmp(){
 }
 function chipS(s){const c=s==='Active'?'g':s==='Notice'?'y':'r';return '<span class="chip '+c+'">'+esc(s)+'</span>';}
 function dl(id,arr){return '<datalist id="'+id+'">'+(arr||[]).map(x=>'<option value="'+esc(x)+'">').join('')+'</datalist>';}
-function fld(id,label,val,o){o=o||{};return '<div><label>'+label+'</label><input id="'+id+'" value="'+esc(val)+'"'+(o.ro?' readonly':'')+(o.list?' list="'+o.list+'"':'')+(o.ph?' placeholder="'+o.ph+'"':'')+'></div>';}
+function fld(id,label,val,o){o=o||{};return '<div><label>'+label+'</label><input id="'+id+'" value="'+esc(val)+'"'+((o.ro||!P('emp.edit'))?' readonly':'')+(o.list?' list="'+o.list+'"':'')+(o.ph?' placeholder="'+o.ph+'"':'')+'></div>';}
 function empForm(e){
   const isNew=!e,L=S.st.lists,v=e||{},ro=!isNew;
   let h='<div class="card"><h2>'+(isNew?'New employee':esc(v.name)+' · '+esc(v.empId))+'</h2>'+dl('dsg',L.DESIGNATION)+dl('dpt',L.DEPARTMENT)+dl('cat',L.CATEGORY)
    +'<div class="g2">'+fld('f_empId','Employee ID',v.empId||'',{ro:ro,ph:'e.g. SMABD3 or E010'})+fld('f_name','Name',v.name||'')
    +fld('f_designation','Designation'+(ro?' (change by event below)':''),v.designation||'',{ro:ro,list:'dsg'})+fld('f_department','Department',v.department||'',{list:'dpt'})+fld('f_category','Category',v.category||'',{list:'cat'})
-   +'<div><label>Date of joining</label><input id="f_doj" type="date" value="'+esc(v.doj||'')+'"></div>'
+   +'<div><label>Date of joining</label><input id="f_doj" type="date" value="'+esc(v.doj||'')+'"'+(P('emp.edit')?'':' disabled')+'></div>'
    +fld('f_mobile','Mobile',v.mobile||'')+fld('f_email','Email',v.email||'')+fld('f_address','Address',v.address||'')+fld('f_city','City',v.city||'')+fld('f_state','State',v.state||'')
    +fld('f_baseLocation','Base location',v.baseLocation||'')+fld('f_territory','Territory'+(ro?' (change by event below)':''),v.territory||'',{ro:ro})
    +fld('f_attPolicy','Attendance policy',v.attPolicy||'',{ph:'used from phase 2'})+fld('f_leavePolicy','Leave policy',v.leavePolicy||'',{ph:'used from phase 2'})+fld('f_tadaPolicy','TA/DA policy',v.tadaPolicy||'',{ph:'later'})+fld('f_incentiveMap','Incentive mapping',v.incentiveMap||'',{ph:'later'})+'</div>';
