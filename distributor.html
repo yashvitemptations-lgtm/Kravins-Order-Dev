@@ -287,6 +287,7 @@ select.fi{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.o
       <div class="tab" onclick="goTab('all')">📋 All Orders</div>
       <div class="tab" onclick="goTab('salesmen')">👤 Salesmen</div>
       <div class="tab" onclick="goTab('schemes')">🎁 Schemes</div>
+      <div class="tab" id="tabNetwork" style="display:none" onclick="goTab('network')">🌐 Network</div>
     </div>
   </div>
 
@@ -294,6 +295,15 @@ select.fi{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.o
 
 
   <!-- ══════════ SCHEMES PAGE (DEV) ══════════ -->
+  <div class="page" id="pg-network">
+    <div id="netPinBox" style="display:none" class="ccard">
+      <div style="font-size:13px;font-weight:700;margin-bottom:8px">🔐 Enter your PIN to see your network</div>
+      <input class="finp" id="netPin" type="password" inputmode="numeric" placeholder="Your PIN" autocomplete="off">
+      <button class="btn primary" style="margin-top:8px" onclick="netSetPin()">Open</button>
+    </div>
+    <div id="netStatus" style="font-size:12px;color:var(--sub);margin:4px 0 8px"></div>
+    <div id="netBody"></div>
+  </div>
   <div class="page" id="pg-schemes">
     <div id="schPinBox" style="display:none" class="ccard">
       <div style="font-size:13px;font-weight:700;margin-bottom:8px">🔐 Enter your PIN to view scheme benefits</div>
@@ -807,6 +817,7 @@ async function loadData(){
     const opts=allSalesmen.map(s=>`<option value="${s.id}">${s.name}</option>`).join('');
     document.getElementById('asmf').innerHTML='<option value="">All Salesmen</option>'+opts;
     renderAll();renderSalesmen();renderViews();renderOverview();
+    netInit();
     toast('✓ Synced','ok');
   }catch(e){toast('⚠️ Sync failed','er');}
 }
@@ -815,7 +826,7 @@ function syncData(){toast('↻ Syncing…','ok');loadData();}
 
 // ── TAB NAVIGATION ──
 function goTab(tab){
-  const tabs=['overview','pending','accepted','dispatched','all','salesmen','schemes'];
+  const tabs=['overview','pending','accepted','dispatched','all','salesmen','schemes','network'];
   document.querySelectorAll('.tab').forEach((t,i)=>t.classList.toggle('on',tabs[i]===tab));
   document.querySelectorAll('.page').forEach(p=>p.classList.remove('on'));
   document.getElementById('pg-'+tab).classList.add('on');
@@ -824,6 +835,7 @@ function goTab(tab){
   if(tab==='accepted')renderAccepted();
   if(tab==='dispatched')renderDispatched();
   if(tab==='schemes')renderSchemes();
+  if(tab==='network')renderNetwork();
   window.scrollTo({top:0});
 }
 
@@ -1378,6 +1390,35 @@ async function markPaid(paid){
   }catch(e){btn.disabled=false;btn.textContent=old;if(typeof toast==='function')toast('⚠️ No connection - please try again');else alert('No connection - please try again');}
 }
 
+// ── Super Stockist: read-only view of orders placed on the distributors below him. His own orders use the normal tabs above.
+let NET={d:null,f:''};
+async function netInit(){
+  if(window._netChecked===distId)return;window._netChecked=distId;
+  try{const r=await fetch(`${SCRIPT_URL}?action=distIsSS&distId=${encodeURIComponent(distId)}&t=${Date.now()}`);const d=await r.json();
+    if(d&&d.ok&&d.isSuperStockist)document.getElementById('tabNetwork').style.display='';}catch(e){window._netChecked='';}
+}
+function netSetPin(){const v=document.getElementById('netPin').value.trim();if(!v)return;window._dpin=v;renderNetwork();}
+async function renderNetwork(){
+  const need=!window._dpin;document.getElementById('netPinBox').style.display=need?'block':'none';
+  const st=document.getElementById('netStatus'),body=document.getElementById('netBody');
+  if(need){st.textContent='';body.innerHTML='';return;}
+  st.textContent='Loading…';
+  try{const r=await fetch(SCRIPT_URL,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({action:'distNetwork',distId,pin:window._dpin})});const d=await r.json();
+    if(!d.ok){st.textContent='⚠️ '+(d.error||'Could not load');if(/PIN/i.test(d.error||'')){window._dpin='';document.getElementById('netPinBox').style.display='block';}return;}
+    NET.d=d;st.textContent='Updated '+new Date(d.asOf).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'})+' · view only';drawNetwork();
+  }catch(e){st.textContent='⚠️ No connection - open the tab again to retry';}
+}
+function drawNetwork(){
+  const d=NET.d;if(!d)return;const esc=x=>String(x==null?'':x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const rs=v=>'₹'+Number(v||0).toLocaleString('en-IN',{maximumFractionDigits:0});
+  let h=`<div style="font-size:12px;color:var(--sub);margin-bottom:8px">Distributors and sub-distributors under <b>${esc(d.me.name)}</b>. Each distributor accepts and dispatches his own orders.</div>`;
+  h+=`<div style="display:flex;gap:8px;overflow-x:auto;margin-bottom:10px">`+d.members.map(m=>`<div class="ccard" style="min-width:150px;cursor:pointer;${NET.f===m.id?'border-color:var(--a2)':''}" onclick="NET.f=NET.f==='${esc(m.id)}'?'':'${esc(m.id)}';drawNetwork()"><div style="font-weight:700;font-size:13px">${esc(m.name)}</div><div style="font-size:10px;color:var(--sub)">${esc(m.id)}</div><div style="font-size:18px;font-weight:800;margin-top:4px">${rs(m.value)}</div><div style="font-size:11px;color:var(--sub)">${m.orders} orders · <b style="color:${m.pending?'var(--org,#f97316)':'inherit'}">${m.pending} pending</b></div></div>`).join('')+`</div>`;
+  const list=d.orders.filter(o=>!NET.f||o.distId===NET.f);
+  h+=`<div class="ccard" style="padding:6px 10px;overflow-x:auto"><table style="width:100%;font-size:12.5px;border-collapse:collapse"><tr style="color:var(--sub);text-align:left"><th>Date</th><th>Order</th><th>Distributor</th><th>Retailer</th><th>Status</th><th style="text-align:right">Value</th></tr>`
+   +(list.length?list.map(o=>`<tr style="border-top:1px solid var(--bdr)"><td>${esc(o.date)}</td><td>${esc(o.orderId)}</td><td>${esc(o.distName)}</td><td>${esc(o.buyer)}</td><td><span class="stbadge ${esc(String(o.status).toLowerCase())}">${esc(o.status)}</span></td><td style="text-align:right">${rs(o.total)}</td></tr>`).join(''):`<tr><td colspan="6" style="color:var(--sub);padding:10px">No orders yet.</td></tr>`)+`</table></div>`;
+  document.getElementById('netBody').innerHTML=h;
+}
+
 async function loadAudit(oid){
   try{
     const r=await fetch(`${SCRIPT_URL}?action=auditLog&orderId=${oid}&t=${Date.now()}`);
@@ -1737,7 +1778,7 @@ async function dispatchFree(i,j){
 }
 
 // ═══ VERSION CHECK (non-blocking banner) ═══
-const EXPECTED_APP_VERSION='2026.12.22-dev7';
+const EXPECTED_APP_VERSION='2026.12.22-dev8';
 async function checkAppVersion(){
   try{
     const r=await fetch(SCRIPT_URL+'?action=version&t='+Date.now());const d=await r.json();
