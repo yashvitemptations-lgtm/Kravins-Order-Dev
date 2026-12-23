@@ -237,6 +237,7 @@ textarea{resize:none;line-height:1.5;min-height:58px}
   border-top-color:var(--acc);border-radius:50%;animation:spin .7s linear infinite;margin-bottom:8px}
 @keyframes spin{to{transform:rotate(360deg)}}
 </style>
+<script src="ui-extras.js"></script>
 </head>
 <body>
 <div style="background:#b91c1c;color:#fff;text-align:center;font-size:12px;font-weight:700;padding:6px;position:sticky;top:0;z-index:99999">DEV TEST VERSION - test data only - not for real orders</div>
@@ -4243,7 +4244,7 @@ function refreshNearby(){
 
 
 // ═══ VERSION CHECK (non-blocking banner) ═══
-const EXPECTED_APP_VERSION='2026.12.27-dev16';
+const EXPECTED_APP_VERSION='2026.12.28-dev17';
 async function checkAppVersion(){
   try{
     const r=await fetch(SCRIPT_URL+'?action=version&t='+Date.now());const d=await r.json();

@@ -35,7 +35,9 @@ h3{font-size:13px;margin:10px 0 8px;color:#cbd5e1}
 .cut{color:#fca5a5}
 #ver{background:#92400e;color:#fff;text-align:center;font:700 12px var(--f);padding:6px 10px}
 a{color:#93c5fd}
+.line{border-top:1px dashed #334155;margin-top:10px;padding-top:4px}.line:first-of-type{border-top:0;margin-top:0}
 </style>
+<script src="ui-extras.js"></script>
 </head>
 <body>
 <div class="dev">DEV TEST VERSION — test data only — not the live app</div>
@@ -57,8 +59,8 @@ a{color:#93c5fd}
 </div>
 <script>
 const SCRIPT_URL='https://script.google.com/macros/s/AKfycbx-T8fM92q3ZevXZO46Y3syz4xGSy5TbjwF04p35dmgTdwE7araZxSbMkZA3s-26o0j/exec';
-const EXPECTED_APP_VERSION='2026.12.27-dev16';
-let ID='',PIN='',busy=false,M=null,form={},bill='';
+const EXPECTED_APP_VERSION='2026.12.28-dev17';
+let ID='',PIN='',busy=false,M=null,form={},pics={};
 const $=i=>document.getElementById(i);
 const esc=x=>String(x==null?'':x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const money=n=>'₹'+(Number(n)||0).toLocaleString('en-IN',{maximumFractionDigits:2});
@@ -76,7 +78,7 @@ async function login(){
     $('per').value=new Date(Date.now()+330*60000).toISOString().slice(0,7);load();
   }catch(x){e.textContent='No connection - please try again';}
 }
-function logout(){ID='';PIN='';M=null;form={};bill='';$('app').style.display='none';$('login').style.display='block';$('body').innerHTML='';}
+function logout(){ID='';PIN='';M=null;form={};pics={};$('app').style.display='none';$('login').style.display='block';$('body').innerHTML='';}
 async function load(keepMsg){
   if(busy)return;busy=true;if(!keepMsg)say('Loading… (this can take a few seconds)');
   try{const d=await post({action:'selfExpMonth',empId:ID,pin:PIN,month:$('per').value});
@@ -86,49 +88,67 @@ async function load(keepMsg){
   busy=false;
 }
 const catOf=c=>(M.categories.find(x=>x.code===c)||{});
+const todayIST=()=>new Date(Date.now()+330*60000).toISOString().slice(0,10);
+function blankLine(){return {category:(M.categories[0]||{}).code||''};}
+function lineFields(f,i){
+  const cat=f.category||(M.categories[0]||{}).code,c=catOf(cat),k=c.kind;
+  let h=`<div class="line"><div class="row2"><div><label>Type</label><select id="l_cat${i}" data-x="catchg" data-i="${i}">${M.categories.map(x=>`<option value="${esc(x.code)}" ${x.code===cat?'selected':''}>${esc(x.name)}</option>`).join('')}</select></div>
+    <div>${k==='KM'?`<label>Kilometres</label><input id="l_qty${i}" type="number" inputmode="decimal" min="0" value="${esc(f.qty||'')}">`:(k==='ACTUAL'||k==='OTHER')?`<label>Amount you spent (₹)</label><input id="l_amt${i}" type="number" inputmode="decimal" min="0" value="${esc(f.amount!=null?f.amount:(f.claimed||''))}">`:'<label>&nbsp;</label><div class="k" style="padding:10px 0">Amount is worked out from your rates</div>'}</div></div>`;
+  if(k==='DA'||k==='ACTUAL')h+=`<label>City</label><input id="l_city${i}" list="cities" placeholder="City" value="${esc(f.city||'')}">`;
+  if(k==='KM')h+=`<label>Vehicle</label><select id="l_veh${i}">${M.vehicles.map(x=>`<option ${x===f.vehicle?'selected':''}>${esc(x)}</option>`).join('')}</select>`;
+  if(k==='ACTUAL'||k==='OTHER')h+=`<div class="row2"><div><label>Bill number${c.billRequired?' (needed)':''}</label><input id="l_bno${i}" value="${esc(f.billNo||'')}"></div><div><label>Bill photo</label><input id="l_pic${i}" data-i="${i}" type="file" accept="image/*" capture="environment" style="padding:7px"></div></div>
+    ${pics[i]?`<div class="k">📎 Photo chosen: ${esc(pics[i].name||'photo')}</div>`:f.billLink?`<div class="k">📎 A photo is already attached (<a href="${esc(f.billLink)}" target="_blank" rel="noopener">view</a>). Choose a new one to replace it.</div>`:''}`;
+  h+=`<label>Remarks (optional)</label><input id="l_rem${i}" value="${esc(f.remarks||'')}" maxlength="300">`;
+  if(!form.editId&&form.lines.length>1)h+=`<button class="btn sm g" style="margin-top:8px" data-x="rmline" data-v="${i}">Remove this expense</button>`;
+  return h+'</div>';
+}
 function entryForm(){
-  const f=form.entry||{},cat=f.category||(M.categories[0]||{}).code,c=catOf(cat),k=c.kind;
-  const today=new Date(Date.now()+330*60000).toISOString().slice(0,10),mx=today.slice(0,7)===M.month?today:M.month+'-28';
-  let h=`<h3>${f.entryId?'Change expense':'Add an expense'}</h3><div class="card">
-    <div class="row2"><div><label>Date</label><input id="e_date" type="date" value="${esc(f.date||(today.slice(0,7)===M.month?today:M.month+'-01'))}" max="${mx}"></div>
-    <div><label>Type</label><select id="e_cat" data-x="catchg">${M.categories.map(x=>`<option value="${esc(x.code)}" ${x.code===cat?'selected':''}>${esc(x.name)}</option>`).join('')}</select></div></div>`;
-  if(k==='DA'||k==='ACTUAL')h+=`<label>City</label><input id="e_city" list="cities" placeholder="City" value="${esc(f.city||'')}"><datalist id="cities">${M.cities.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>`;
-  if(k==='KM')h+=`<div class="row2"><div><label>Vehicle</label><select id="e_veh">${M.vehicles.map(x=>`<option ${x===f.vehicle?'selected':''}>${esc(x)}</option>`).join('')}</select></div><div><label>Kilometres</label><input id="e_qty" type="number" inputmode="decimal" min="0" value="${esc(f.qty||'')}"></div></div>`;
-  if(k==='ACTUAL'||k==='OTHER')h+=`<label>Amount you spent (₹)</label><input id="e_amt" type="number" inputmode="decimal" min="0" value="${esc(f.claimed||'')}">
-    <div class="row2"><div><label>Bill number${c.billRequired?' (needed)':''}</label><input id="e_bno" value="${esc(f.billNo||'')}"></div><div><label>Bill photo</label><input id="e_pic" type="file" accept="image/*" capture="environment" style="padding:7px"></div></div>
-    ${f.billLink?`<div class="k" style="margin-bottom:6px">📎 A photo is already attached (<a href="${esc(f.billLink)}" target="_blank" rel="noopener">view</a>). Choose a new one to replace it.</div>`:''}`;
-  h+=`<label>Remarks (optional)</label><input id="e_rem" value="${esc(f.remarks||'')}" maxlength="300">
-    <button class="btn" data-x="saveent">${f.entryId?'Save changes':'Add'}</button>${f.entryId?'<button class="btn g" style="margin-top:6px" data-x="cancelent">Cancel</button>':''}</div>`;
+  if(!form.lines){form.lines=[blankLine()];}
+  const today=todayIST(),mx=today.slice(0,7)===M.month?today:M.month+'-28',edit=!!form.editId;
+  const d=form.date||(today.slice(0,7)===M.month?today:M.month+'-01');
+  let h=`<h3>${edit?'Change expense':'Add expenses'}</h3><div class="card"><label>Date</label><input id="e_date" type="date" value="${esc(d)}" max="${mx}">
+    <datalist id="cities">${M.cities.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>`;
+  h+=form.lines.map((f,i)=>lineFields(f,i)).join('');
+  if(!edit)h+=`<button class="btn g" style="margin-top:8px" data-x="addline">+ Add another expense for this day</button>`;
+  h+=`<button class="btn" style="margin-top:8px" data-x="saveent">${edit?'Save changes':'Save '+(form.lines.length>1?form.lines.length+' expenses':'expense')}</button>${edit?'<button class="btn g" style="margin-top:6px" data-x="cancelent">Cancel</button>':''}</div>`;
   return h;
 }
-function render(){
-  const c=M.claim,t=M.totals,locked=M.locked;
-  if(M.noPolicy){$('body').innerHTML='<div class="card k">No expense policy applies to you yet - please ask HR.</div>';return;}
-  const sx=c?(STX[c.status]||[c.status,'#7c8aa5']):null;
-  let h=`<div class="grid"><div class="card"><div class="k">Claimed</div><div class="v">${money(t.claimed)}</div></div><div class="card"><div class="k">Allowed</div><div class="v">${money(t.allowed)}</div></div><div class="card"><div class="k">Advance open</div><div class="v">${money(M.advanceOutstanding)}</div></div></div>`;
-  if(c)h+=`<div class="card"><div class="top"><div><b>Claim ${esc(c.claimId)}</b><div class="k">${esc(M.month)}</div></div><span class="chip" style="color:${sx[1]};border-color:${sx[1]}">${esc(sx[0])}</span></div>
+function entRow(e){
+  return `<div class="ent"><div class="top"><div><b>${esc(e.date.slice(8))}</b> · ${esc((catOf(e.category).name)||e.category)}${e.city?' · '+esc(e.city):''}${e.qty?' · '+esc(e.qty)+' km '+esc(e.vehicle):''}
+    ${e.billNo?`<div class="k">Bill ${esc(e.billNo)}${e.billLink?` · <a href="${esc(e.billLink)}" target="_blank" rel="noopener">photo</a>`:''}</div>`:''}${e.remarks?`<div class="k">${esc(e.remarks)}</div>`:''}</div>
+    <div class="amt">${money(e.allowed)}${e.claimed>e.allowed?`<div class="k cut">of ${money(e.claimed)}</div>`:''}</div></div>
+    ${e.basis?`<div class="k">${esc(e.basis)}</div>`:''}${(e.flags||[]).includes('NO_RATE')?'<div class="err">No rate for this entry in your policy - ask HR.</div>':''}
+    ${e.editable&&catOf(e.category).kind!=='FIXED'?`<div style="margin-top:6px;display:flex;gap:6px"><button class="btn sm g" data-x="editent" data-v="${esc(e.entryId)}">Change</button>${form.ask==='del:'+e.entryId?`<button class="btn sm r" data-x="delgo" data-v="${esc(e.entryId)}">Yes, delete</button><button class="btn sm g" data-x="askno">No</button>`:`<button class="btn sm r" data-x="delent" data-v="${esc(e.entryId)}">Delete</button>`}</div>`:''}</div>`;
+}
+function claimCard(c){
+  const sx=STX[c.status]||[c.status,'#7c8aa5'];
+  return `<div class="card"><div class="top"><div><b>Claim ${esc(c.claimId)}</b><div class="k">${money(c.claimed)} claimed · ${money(c.allowed)} allowed</div></div><span class="chip" style="color:${sx[1]};border-color:${sx[1]}">${esc(sx[0])}</span></div>
     ${c.status==='RETURNED'&&c.mgrNote?`<div class="err">Returned: ${esc(c.mgrNote)}</div>`:''}${c.status==='REJECTED'&&c.mgrNote?`<div class="err">Rejected: ${esc(c.mgrNote)}</div>`:''}
     ${['MGR_APPROVED','VERIFIED','PAID'].includes(c.status)?`<div style="margin-top:6px">Approved <b>${money(c.approved)}</b>${c.advanceAdj?` − advance ${money(c.advanceAdj)}`:''} = <b>${money(c.net)}</b> to you</div>`:''}
     ${c.status==='VERIFIED'?`<div class="k">${c.channel==='PAYROLL'?'Will be paid with your salary, as a separate line.':'Accounts will pay it separately.'}</div>`:''}
     ${c.status==='PAID'?`<div class="ok">Paid ${esc(c.payDate||'')} · ${esc(c.payRef||'')}</div>`:''}
     ${c.status==='SUBMITTED'?`<div style="margin-top:8px"><button class="btn sm g" data-x="withdraw" data-v="${esc(c.claimId)}">Withdraw to change</button></div>`:''}</div>`;
-  if(!locked&&M.deadline)h+=`<div class="k" style="margin-bottom:8px">Last day to send this month's claim: <b>${esc(M.deadline)}</b></div>`;
-  if(!locked)h+=entryForm();
-  h+=`<h3>Entries for ${esc(M.month)}</h3><div class="card" style="padding:4px 12px">`;
-  h+=M.entries.length?M.entries.map(e=>`<div class="ent"><div class="top"><div><b>${esc(e.date.slice(8))}</b> · ${esc((catOf(e.category).name)||e.category)}${e.city?' · '+esc(e.city):''}${e.qty?' · '+esc(e.qty)+' km '+esc(e.vehicle):''}
-    ${e.billNo?`<div class="k">Bill ${esc(e.billNo)}${e.billLink?` · <a href="${esc(e.billLink)}" target="_blank" rel="noopener">photo</a>`:''}</div>`:''}${e.remarks?`<div class="k">${esc(e.remarks)}</div>`:''}</div>
-    <div class="amt">${money(e.allowed)}${e.claimed>e.allowed?`<div class="k cut">of ${money(e.claimed)}</div>`:''}</div></div>
-    ${e.basis?`<div class="k">${esc(e.basis)}</div>`:''}${(e.flags||[]).includes('NO_RATE')?'<div class="err">No rate for this entry in your policy - ask HR.</div>':''}
-    ${!locked&&catOf(e.category).kind!=='FIXED'?`<div style="margin-top:6px;display:flex;gap:6px"><button class="btn sm g" data-x="editent" data-v="${esc(e.entryId)}">Change</button>${form.ask==='del:'+e.entryId?`<button class="btn sm r" data-x="delgo" data-v="${esc(e.entryId)}">Yes, delete</button><button class="btn sm g" data-x="askno">No</button>`:`<button class="btn sm r" data-x="delent" data-v="${esc(e.entryId)}">Delete</button>`}</div>`:''}</div>`).join(''):'<div class="k" style="padding:10px 0">No entries yet.</div>';
-  h+='</div>';
-  if(!locked&&M.entries.length)h+=form.ask==='submit'?`<div class="card"><div style="margin-bottom:8px">Send the <b>${esc(M.month)}</b> claim for approval? You cannot change it unless your manager returns it or you withdraw it.</div><div class="row2"><button class="btn" data-x="submitgo">Yes, send</button><button class="btn g" data-x="askno">Not yet</button></div></div>`:`<button class="btn" data-x="submit" style="margin-bottom:10px">Send ${esc(M.month)} claim for approval</button><div class="k" style="margin-bottom:10px">Your manager approves it first, then Accounts. Fixed monthly allowances are added automatically.</div>`;
+}
+function render(){
+  const t=M.totals;
+  if(M.noPolicy){$('body').innerHTML='<div class="card k">No expense policy applies to you yet - please ask HR.</div>';return;}
+  let h=`<div class="grid"><div class="card"><div class="k">Claimed (month)</div><div class="v">${money(t.claimed)}</div></div><div class="card"><div class="k">Allowed (month)</div><div class="v">${money(t.allowed)}</div></div><div class="card"><div class="k">Advance open</div><div class="v">${money(M.advanceOutstanding)}</div></div></div>`;
+  if(M.claims.length)h+='<h3>Claims for '+esc(M.month)+'</h3>'+M.claims.map(claimCard).join('');
+  if(!M.closed&&M.deadline)h+=`<div class="k" style="margin-bottom:8px">Last day to add or send claims for this month: <b>${esc(M.deadline)}</b>. You can send more than one claim in a month.</div>`;
+  if(M.closed)h+=`<div class="card err">The claim period for ${esc(M.month)} closed on ${esc(M.deadline)} - please ask HR if something is missing.</div>`;
+  if(!M.closed)h+=entryForm();
+  const pend=M.entries.filter(e=>e.editable),sent=M.entries.filter(e=>!e.editable);
+  h+=`<h3>Not sent yet (${pend.length})</h3><div class="card" style="padding:4px 12px">`+(pend.length?pend.map(entRow).join(''):'<div class="k" style="padding:10px 0">Nothing waiting. Entries you add appear here until you send them.</div>')+'</div>';
+  if(!M.closed&&M.canSubmit)h+=form.ask==='submit'?`<div class="card"><div style="margin-bottom:8px">Send ${pend.length} expense${pend.length===1?'':'s'} (${money(M.pendingTotals.allowed)} allowed) as a claim for approval? You cannot change them unless your manager returns the claim or you withdraw it.</div><div class="row2"><button class="btn" data-x="submitgo">Yes, send</button><button class="btn g" data-x="askno">Not yet</button></div></div>`:`<button class="btn" data-x="submit" style="margin-bottom:10px">Send ${pend.length} expense${pend.length===1?'':'s'} for approval</button><div class="k" style="margin-bottom:10px">Your manager approves it first, then Accounts. Fixed monthly allowances are added automatically (once a month).</div>`;
+  if(sent.length)h+=`<h3>Already sent (${sent.length})</h3><div class="card" style="padding:4px 12px">`+sent.map(e=>entRow(e)+`<div class="k" style="margin:-6px 0 6px">In claim ${esc(e.claimId)}</div>`).join('')+'</div>';
   if(M.history.length)h+=`<h3>My earlier claims</h3><div class="card" style="padding:4px 12px">`+M.history.map(r=>{const s=STX[r.status]||[r.status,'#7c8aa5'];return `<div class="ent"><div class="top"><div><b>${esc(r.month)}</b> <span class="k">${esc(r.claimId)}</span></div><div><span class="chip" style="color:${s[1]};border-color:${s[1]}">${esc(s[0])}</span> <span class="amt">${r.net?money(r.net):''}</span></div></div></div>`;}).join('')+'</div>';
   $('body').innerHTML=h;
 }
-function readEntry(){
+// copy what is typed in the form into form.lines (so adding/removing a row does not lose it)
+function readForm(){
   const g=i=>$(i)?$(i).value.trim():'';
-  const f=form.entry||{};
-  return {entryId:f.entryId||'',date:g('e_date'),category:g('e_cat'),city:g('e_city'),vehicle:g('e_veh'),qty:g('e_qty'),amount:g('e_amt'),billNo:g('e_bno'),billLink:bill||f.billLink||'',remarks:g('e_rem')};
+  form.date=g('e_date')||form.date;
+  form.lines=(form.lines||[]).map((f,i)=>Object.assign({},f,{category:g('l_cat'+i)||f.category,city:g('l_city'+i),vehicle:g('l_veh'+i),qty:g('l_qty'+i),amount:g('l_amt'+i),billNo:g('l_bno'+i),remarks:g('l_rem'+i)}));
 }
 function shrink(file){ // photo -> small JPEG, base64
   return new Promise((ok,no)=>{const r=new FileReader();r.onerror=()=>no(new Error('Could not read the photo'));
@@ -136,20 +156,27 @@ function shrink(file){ // photo -> small JPEG, base64
       const mx=1100,s=Math.min(1,mx/Math.max(im.width,im.height)),cv=document.createElement('canvas');cv.width=Math.round(im.width*s);cv.height=Math.round(im.height*s);
       cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);let q=0.7,u=cv.toDataURL('image/jpeg',q);while(u.length>600000&&q>0.3){q-=0.1;u=cv.toDataURL('image/jpeg',q);}ok(u.split(',')[1]);};im.src=r.result;};r.readAsDataURL(file);});
 }
-async function act(fn){if(busy)return;busy=true;say('Sending…');try{const d=await fn();if(!d.ok){say('⚠️ '+(d.error||'Not done'),'err');busy=false;return;}say('✓ '+(d.message||'Done'),'ok');busy=false;form={};bill='';await load(true);}catch(x){say('⚠️ '+(x.message||'No connection - please try again'),'err');busy=false;}}
+async function act(fn){if(busy)return;busy=true;say('Saving…');try{const d=await fn();if(!d.ok){say('⚠️ '+(d.error||'Not done'),'err');busy=false;return;}say('✓ '+(d.message||'Done'),'ok');busy=false;form={};pics={};await load(true);}catch(x){say('⚠️ '+(x.message||'No connection - please try again'),'err');busy=false;}}
 document.addEventListener('change',e=>{
-  if(e.target.id==='e_cat'){form.entry=Object.assign(readEntry(),{category:e.target.value});render();}
+  const id=e.target.id||'';
+  if(id.indexOf('l_cat')===0){readForm();const i=+e.target.dataset.i;form.lines[i]={category:e.target.value};render();}
+  else if(id.indexOf('l_pic')===0){const i=+e.target.dataset.i;if(e.target.files[0])pics[i]=e.target.files[0];}
 });
 document.addEventListener('click',async e=>{
   const t=e.target.closest('[data-x]');if(!t||t.tagName==='SELECT')return;const x=t.dataset.x,v=t.dataset.v;
   if(x==='saveent'){
-    const r=readEntry(),pic=$('e_pic')&&$('e_pic').files[0];
-    act(async()=>{ if(pic){const data=await shrink(pic);const u=await post({action:'selfExpBill',empId:ID,pin:PIN,mime:'image/jpeg',data});if(!u.ok)return u;r.billLink=u.url;}
-      return post(Object.assign({action:'selfExpEntrySave',empId:ID,pin:PIN},r));});
+    readForm();
+    const lines=form.lines.map(l=>Object.assign({},l)),date=form.date,edit=form.editId;
+    act(async()=>{
+      for(let i=0;i<lines.length;i++){ if(pics[i]){const data=await shrink(pics[i]);const u=await post({action:'selfExpBill',empId:ID,pin:PIN,mime:'image/jpeg',data});if(!u.ok)return u;lines[i].billLink=u.url;} }
+      if(edit)return post(Object.assign({action:'selfExpEntrySave',empId:ID,pin:PIN,entryId:edit,date},lines[0]));
+      return post({action:'selfExpDaySave',empId:ID,pin:PIN,date,lines});});
   }
-  else if(x==='editent'){const en=M.entries.find(y=>y.entryId===v);form={entry:Object.assign({},en)};bill='';render();window.scrollTo({top:0,behavior:'smooth'});}
-  else if(x==='cancelent'){form={};bill='';render();}
-  else if(x==='delent'){form.ask='del:'+v;render();}
+  else if(x==='addline'){readForm();form.lines.push(blankLine());render();}
+  else if(x==='rmline'){readForm();const i=+v;form.lines.splice(i,1);const np={};Object.keys(pics).forEach(k=>{k=+k;if(k<i)np[k]=pics[k];else if(k>i)np[k-1]=pics[k];});pics=np;render();}
+  else if(x==='editent'){const en=M.entries.find(y=>y.entryId===v);form={editId:v,date:en.date,lines:[Object.assign({},en)]};pics={};render();window.scrollTo({top:0,behavior:'smooth'});}
+  else if(x==='cancelent'){form={};pics={};render();}
+  else if(x==='delent'){readForm();form.ask='del:'+v;render();}
   else if(x==='delgo'){act(()=>post({action:'selfExpEntryDelete',empId:ID,pin:PIN,entryId:v}));}
   else if(x==='submit'){form.ask='submit';render();}
   else if(x==='askno'){delete form.ask;render();}
@@ -157,7 +184,7 @@ document.addEventListener('click',async e=>{
   else if(x==='withdraw'){act(()=>post({action:'selfExpWithdraw',empId:ID,pin:PIN,claimId:v}));}
 });
 try{const q=new URLSearchParams(location.search).get('id');if(q){$('lid').value=q.toUpperCase();$('lpin').focus();}}catch(e){}
-$('go').addEventListener('click',login);$('out').addEventListener('click',logout);$('per').addEventListener('change',()=>{form={};bill='';load();});
+$('go').addEventListener('click',login);$('out').addEventListener('click',logout);$('per').addEventListener('change',()=>{form={};pics={};load();});
 $('lpin').addEventListener('keydown',e=>{if(e.key==='Enter')login();});
 async function checkAppVersion(){
   try{const r=await fetch(SCRIPT_URL+'?action=version&t='+Date.now());const d=await r.json();let b=$('ver');

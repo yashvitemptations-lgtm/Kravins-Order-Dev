@@ -30,6 +30,7 @@ h3{font-size:13px;margin:4px 0 8px;color:#cbd5e1}
 .err{color:#fca5a5;font-size:13px;margin:6px 0}
 #ver{background:#92400e;color:#fff;text-align:center;font:700 12px var(--f);padding:6px 10px}
 </style>
+<script src="ui-extras.js"></script>
 </head>
 <body>
 <div class="dev">DEV TEST VERSION — not the live app</div>
@@ -52,7 +53,7 @@ h3{font-size:13px;margin:4px 0 8px;color:#cbd5e1}
 </div>
 <script>
 const SCRIPT_URL='https://script.google.com/macros/s/AKfycbx-T8fM92q3ZevXZO46Y3syz4xGSy5TbjwF04p35dmgTdwE7araZxSbMkZA3s-26o0j/exec';
-const EXPECTED_APP_VERSION='2026.12.27-dev16';
+const EXPECTED_APP_VERSION='2026.12.28-dev17';
 let ID='',PIN='',busy=false,TAB='dash',LV=null;
 const esc=x=>String(x==null?'':x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const rs=v=>'₹'+Number(v||0).toLocaleString('en-IN',{maximumFractionDigits:0});

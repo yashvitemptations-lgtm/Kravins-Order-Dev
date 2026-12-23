@@ -240,6 +240,7 @@ select.fi{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.o
 .ro-note{background:rgba(234,179,8,.08);border:1px solid rgba(234,179,8,.2);border-radius:8px;
   padding:7px 12px;font-size:10px;color:var(--ylw);text-align:center;margin-bottom:12px}
 </style>
+<script src="ui-extras.js"></script>
 </head>
 <body>
 <div style="background:#b91c1c;color:#fff;text-align:center;font-size:12px;font-weight:700;padding:6px;position:sticky;top:0;z-index:99999">DEV TEST VERSION - test data only - not for real orders</div>
@@ -1778,7 +1779,7 @@ async function dispatchFree(i,j){
 }
 
 // ═══ VERSION CHECK (non-blocking banner) ═══
-const EXPECTED_APP_VERSION='2026.12.27-dev16';
+const EXPECTED_APP_VERSION='2026.12.28-dev17';
 async function checkAppVersion(){
   try{
     const r=await fetch(SCRIPT_URL+'?action=version&t='+Date.now());const d=await r.json();
