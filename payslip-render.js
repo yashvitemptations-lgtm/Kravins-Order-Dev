@@ -12,7 +12,7 @@
   function html(s){
     var a=s.attendance||{};
     var h='<div class="slip">'
-     +'<div class="sl-head"><div class="sl-co">'+esc(s.company.name||'')+'</div>'+(s.company.address?'<div class="sl-ad">'+esc(s.company.address)+'</div>':'')+'<div class="sl-ti">Payslip for '+esc(monthLabel(s.month))+'</div></div>'
+     +'<div class="sl-head"><div class="sl-co">'+esc(s.company.name||'')+'</div>'+(s.company.address?'<div class="sl-ad">'+esc(s.company.address)+'</div>':'')+'<div class="sl-ti">Payslip for '+esc(monthLabel(s.month))+'</div>'+(s.from?'<div class="sl-ad">Period '+esc(s.from)+' to '+esc(s.to)+(s.salaryDue?' · salary due '+esc(s.salaryDue):'')+'</div>':'')+'</div>'
      +'<table class="sl-t"><tr><td>Employee ID</td><td><b>'+esc(s.empId)+'</b></td><td>Name</td><td><b>'+esc(s.name)+'</b></td></tr>'
      +'<tr><td>Designation</td><td>'+esc(s.designation)+'</td><td>Department</td><td>'+esc(s.department)+'</td></tr>'
      +'<tr><td>Date of joining</td><td>'+esc(s.doj||'-')+'</td><td>Bank account</td><td>'+(s.bank&&s.bank.last4?esc(s.bank.name||'Bank')+' &middot; xxxx'+esc(s.bank.last4):'-')+'</td></tr></table>'

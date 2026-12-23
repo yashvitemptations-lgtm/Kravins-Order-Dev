@@ -57,7 +57,7 @@ table{width:100%;border-collapse:collapse;font-size:12.5px}th{color:var(--mut);f
 </div>
 <script>
 const SCRIPT_URL='https://script.google.com/macros/s/AKfycbx-T8fM92q3ZevXZO46Y3syz4xGSy5TbjwF04p35dmgTdwE7araZxSbMkZA3s-26o0j/exec';
-const EXPECTED_APP_VERSION='2026.12.28-dev17';
+const EXPECTED_APP_VERSION='2026.12.29-dev18';
 let ID='',PIN='',busy=false,M=null,form={};
 const $=i=>document.getElementById(i);
 const esc=x=>String(x==null?'':x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -73,7 +73,7 @@ async function login(){
     if(!d.ok){e.textContent=d.error||'Could not log in';return;}
     ID=id;PIN=pin;$('lpin').value='';e.textContent='';$('login').style.display='none';$('app').style.display='block';
     $('who').textContent=d.name;$('sub').textContent=d.empId;
-    $('per').value=new Date(Date.now()+330*60000).toISOString().slice(0,7);load();
+    $('per').value='';load();
   }catch(x){e.textContent='No connection - please try again';}
 }
 function logout(){ID='';PIN='';M=null;$('app').style.display='none';$('login').style.display='block';$('body').innerHTML='';}
@@ -81,7 +81,7 @@ async function load(keepMsg){
   if(busy)return;busy=true;if(!keepMsg)say('Loading… (this can take a few seconds)');
   try{const d=await post({action:'selfAttMonth',empId:ID,pin:PIN,month:$('per').value});
     if(!d.ok){say('⚠️ '+(d.error||'Could not load'),'err');busy=false;return;}
-    M=d;if(!keepMsg)say('');$('asof').textContent='Updated '+new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'});render();
+    M=d;$('per').value=d.month;if(!keepMsg)say('');$('asof').textContent='Updated '+new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'});render();
   }catch(x){say('⚠️ No connection - change the month to retry','err');}
   busy=false;
 }

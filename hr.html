@@ -69,7 +69,7 @@ h2{font-size:15px;margin:2px 0 8px}h3{font-size:13px;margin:10px 0 6px;color:#cb
 <script src="xlsx-mini.js"></script>
 <script>
 const SCRIPT_URL='https://script.google.com/macros/s/AKfycbx-T8fM92q3ZevXZO46Y3syz4xGSy5TbjwF04p35dmgTdwE7araZxSbMkZA3s-26o0j/exec';
-const EXPECTED_APP_VERSION='2026.12.28-dev17';
+const EXPECTED_APP_VERSION='2026.12.29-dev18';
 // The PIN lives only in memory for this page - never in browser storage.
 const S={uid:'',pin:'',st:null,perms:[],isAdmin:false,tab:'emp',empSel:null,empHist:[],salEmp:'',salRows:[],newEmp:false,tplEdit:null,compEdit:null};
 const LE={}; // line editors
@@ -337,7 +337,7 @@ function vAtt(){
   return '<div class="row">'+subs.map(s=>'<button class="btn '+(AS.sub===s[0]?'':'g')+' sm" data-x="asub" data-v="'+s[0]+'">'+s[1]+'</button>').join('')+'</div><div id="attBody"><div class="k">Loading…</div></div>';
 }
 async function attLoad(){
-  if(!AS.cfg){AS.cfg=await call({action:'hrAttConfig'},false);if(!AS.cfg)return;}
+  if(!AS.cfg){AS.cfg=await call({action:'hrAttConfig'},false);if(!AS.cfg)return;if(AS.cfg.nowMonth&&!AS.monthSet)AS.month=AS.cfg.nowMonth;}
   if(AS.sub==='month')attMonthUi();else if(AS.sub==='team')attTeam();else if(AS.sub==='req')attReq();else attSetup();
 }
 function attBody(h){const e=document.getElementById('attBody');if(e)e.innerHTML=h;}
@@ -352,8 +352,8 @@ async function attMonthLoad(){
   d.days.forEach(x=>{cells+='<div title="'+esc(x.label+(x.first?' · first visit '+x.first:''))+'" style="background:'+(DAYCOL[x.code]||'#111')+';border-radius:8px;padding:6px 2px;text-align:center;min-height:46px"><div class="k" style="color:#cbd5e1">'+Number(x.date.slice(8))+'</div><div style="font-weight:900;font-size:13px">'+(DAYTXT[x.code]||'')+(x.late?' ⏰':'')+'</div></div>';});
   const s=d.summary,card=(l,v)=>'<div class="card" style="margin:0;padding:8px 12px"><div class="k">'+l+'</div><div class="v">'+v+'</div></div>';
   const bal=d.balances.rows.length?'<table><tr><th>Leave</th><th>Rule</th><th>Allowed</th><th>Used (incl. waiting)</th><th>Left</th></tr>'+d.balances.rows.map(r=>'<tr><td>'+esc(r.name)+(r.paid?'':' <span class="k">(unpaid)</span>')+'</td><td>'+esc(r.mode==='MONTHLY'?'per month':r.mode==='YEARLY'?'per year':'no limit')+'</td><td>'+(r.unlimited?'no limit':fmt(r.entitled))+'</td><td>'+fmt(r.used)+'</td><td><b>'+(r.unlimited?'—':fmt(r.available))+'</b></td></tr>').join('')+'</table>':'<div class="k">No leave policy applies.</div>';
-  const lv=d.leaves.filter(r=>r.from.slice(0,7)<=d.month&&r.to.slice(0,7)>=d.month),cr=d.corrections.filter(c=>c.date.slice(0,7)===d.month);
-  document.getElementById('attM').innerHTML='<div class="card"><h2>'+esc(d.name)+' · '+esc(d.month)+'</h2><div class="k">Policy: '+esc(d.policy.name)+' · '+(d.policy.source==='VISIT'?'present when a visit is logged':'marked by HR')+'. Legend: P present, P* present by approved correction, A absent, L leave, H holiday, off weekly off, ⏰ late, – not employed, ? today (no visit yet).</div>'
+  const lv=d.leaves.filter(r=>r.from<=d.to&&r.to>=d.from),cr=d.corrections.filter(c=>c.date>=d.from&&c.date<=d.to);
+  document.getElementById('attM').innerHTML='<div class="card"><h2>'+esc(d.name)+' · '+esc(d.month)+'</h2><div class="k">Period '+esc(d.from)+' to '+esc(d.to)+(d.salaryDue?' · salary due '+esc(d.salaryDue):'')+'</div><div class="k">Policy: '+esc(d.policy.name)+' · '+(d.policy.source==='VISIT'?'present when a visit is logged':'marked by HR')+'. Legend: P present, P* present by approved correction, A absent, L leave, H holiday, off weekly off, ⏰ late, – not employed, ? today (no visit yet).</div>'
    +'<div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:8px;max-width:560px">'+['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(x=>'<div class="k" style="text-align:center">'+x+'</div>').join('')+cells+'</div></div>'
    +'<div class="g2" style="margin-bottom:12px">'+card('Present',fmt(s.present))+card('Paid leave',fmt(s.paidLeave))+card('Unpaid leave',fmt(s.unpaidLeave))+card('Absent',fmt(s.absent))+card('Holidays',s.holidays)+card('Weekly off',s.weeklyOff)+card('Late marks',s.lateMarks)+card('Loss of pay days',fmt(s.lopDays))+card('Payable days',fmt(s.payableDays))+'</div>'
    +'<div class="card"><h3>Leave balance</h3>'+bal+'</div>'
@@ -436,9 +436,9 @@ function datesBetween(a,b){const o=[];if(!a)return o;b=b||a;for(let d=new Date(a
 document.addEventListener('click',async e=>{const t=e.target.closest('[data-x]');if(!t)return;const x=t.dataset.x,v=t.dataset.v||'';
   const reload2=async()=>{AS.cfg=null;await attLoad();};
   if(x==='asub'){AS.sub=v;render();}
-  else if(x==='ashow'){AS.emp=gv('a_emp');AS.month=gv('a_month')||AS.month;if(!AS.emp){msg('Choose an employee',true);return;}attMonthLoad();}
+  else if(x==='ashow'){AS.emp=gv('a_emp');AS.month=gv('a_month')||AS.month;AS.monthSet=true;if(!AS.emp){msg('Choose an employee',true);return;}attMonthLoad();}
   else if(x==='aopen'){AS.emp=v;AS.sub='month';render();}
-  else if(x==='atshow'){AS.month=gv('a_month')||AS.month;attFilterRead();attTeam();}
+  else if(x==='atshow'){AS.month=gv('a_month')||AS.month;AS.monthSet=true;attFilterRead();attTeam();}
   else if(x==='atcsv'&&AS.team){csv('attendance-'+AS.team.month+((AS.team.filter&&AS.team.filter.managerId)?'-team-'+AS.team.filter.managerId:'')+'.csv',[['EmpID','Name','Policy','Present','Paid leave','Unpaid leave','Absent','Holidays','Weekly off','Late marks','LOP days','Payable days']].concat(AS.team.rows.map(r=>{const s=r.summary;return [r.empId,r.name,r.policy,s.present,s.paidLeave,s.unpaidLeave,s.absent,s.holidays,s.weeklyOff,s.lateMarks,s.lopDays,s.payableDays];})));call({action:'hrExportLog',what:'attendance-'+AS.team.month,rows:AS.team.rows.length},false);}
   else if(x==='atxlsx'){const mo=gv('a_month')||AS.month;attFilterRead();msg('Preparing the Excel file…');const d=await call(Object.assign({action:'hrAttExport',month:mo},attFilterArgs()),false);if(!d)return;const tag=(AS.f.mid?'-team-'+AS.f.mid+(AS.f.deep?'-all':''):'')+(AS.f.dep?'-'+AS.f.dep.replace(/[^A-Za-z0-9]+/g,'_'):'');
     const dn=d.dates.map(x=>x.slice(8)),LBL={P:'P',PC:'P*',A:'A',L:'L',HL:'½L',H:'H',WO:'off',HD:'½P',TODAY:'?',FUT:'',NA:'-'},ST={P:'ok',PC:'ok',HD:'ok',A:'bad',L:'leave',HL:'leave',H:'hol',WO:'off',TODAY:'warn'};

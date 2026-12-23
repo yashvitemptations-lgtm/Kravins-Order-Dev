@@ -59,7 +59,7 @@ a{color:#93c5fd}
 </div>
 <script>
 const SCRIPT_URL='https://script.google.com/macros/s/AKfycbx-T8fM92q3ZevXZO46Y3syz4xGSy5TbjwF04p35dmgTdwE7araZxSbMkZA3s-26o0j/exec';
-const EXPECTED_APP_VERSION='2026.12.28-dev17';
+const EXPECTED_APP_VERSION='2026.12.29-dev18';
 let ID='',PIN='',busy=false,M=null,form={},pics={};
 const $=i=>document.getElementById(i);
 const esc=x=>String(x==null?'':x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -75,7 +75,7 @@ async function login(){
     if(!d.ok){e.textContent=d.error||'Could not log in';return;}
     ID=id;PIN=pin;$('lpin').value='';e.textContent='';$('login').style.display='none';$('app').style.display='block';
     $('who').textContent=d.name;$('sub').textContent=d.empId;
-    $('per').value=new Date(Date.now()+330*60000).toISOString().slice(0,7);load();
+    $('per').value='';load();
   }catch(x){e.textContent='No connection - please try again';}
 }
 function logout(){ID='';PIN='';M=null;form={};pics={};$('app').style.display='none';$('login').style.display='block';$('body').innerHTML='';}
@@ -83,7 +83,7 @@ async function load(keepMsg){
   if(busy)return;busy=true;if(!keepMsg)say('Loading… (this can take a few seconds)');
   try{const d=await post({action:'selfExpMonth',empId:ID,pin:PIN,month:$('per').value});
     if(!d.ok){say('⚠️ '+(d.error||'Could not load'),'err');busy=false;return;}
-    M=d;if(!keepMsg)say('');$('asof').textContent='Updated '+new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'});render();
+    M=d;$('per').value=d.month;if(!keepMsg)say('');$('asof').textContent='Updated '+new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'});render();
   }catch(x){say('⚠️ No connection - change the month to retry','err');}
   busy=false;
 }
@@ -104,9 +104,9 @@ function lineFields(f,i){
 }
 function entryForm(){
   if(!form.lines){form.lines=[blankLine()];}
-  const today=todayIST(),mx=today.slice(0,7)===M.month?today:M.month+'-28',edit=!!form.editId;
-  const d=form.date||(today.slice(0,7)===M.month?today:M.month+'-01');
-  let h=`<h3>${edit?'Change expense':'Add expenses'}</h3><div class="card"><label>Date</label><input id="e_date" type="date" value="${esc(d)}" max="${mx}">
+  const today=todayIST(),mx=today<M.to?today:M.to,edit=!!form.editId;
+  const d=form.date||(today>=M.from&&today<=M.to?today:M.from);
+  let h=`<h3>${edit?'Change expense':'Add expenses'}</h3><div class="card"><label>Date</label><input id="e_date" type="date" value="${esc(d)}" min="${esc(M.from)}" max="${esc(mx)}">
     <datalist id="cities">${M.cities.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>`;
   h+=form.lines.map((f,i)=>lineFields(f,i)).join('');
   if(!edit)h+=`<button class="btn g" style="margin-top:8px" data-x="addline">+ Add another expense for this day</button>`;
@@ -126,13 +126,14 @@ function claimCard(c){
     ${c.status==='RETURNED'&&c.mgrNote?`<div class="err">Returned: ${esc(c.mgrNote)}</div>`:''}${c.status==='REJECTED'&&c.mgrNote?`<div class="err">Rejected: ${esc(c.mgrNote)}</div>`:''}
     ${['MGR_APPROVED','VERIFIED','PAID'].includes(c.status)?`<div style="margin-top:6px">Approved <b>${money(c.approved)}</b>${c.advanceAdj?` − advance ${money(c.advanceAdj)}`:''} = <b>${money(c.net)}</b> to you</div>`:''}
     ${c.status==='VERIFIED'?`<div class="k">${c.channel==='PAYROLL'?'Will be paid with your salary, as a separate line.':'Accounts will pay it separately.'}</div>`:''}
-    ${c.status==='PAID'?`<div class="ok">Paid ${esc(c.payDate||'')} · ${esc(c.payRef||'')}</div>`:''}
+    ${c.payDue&&c.status!=='PAID'&&c.status!=='REJECTED'?`<div class="k">To be paid by ${esc(c.payDue)}</div>`:''}${c.status==='PAID'?`<div class="ok">Paid ${esc(c.payDate||'')} · ${esc(c.payRef||'')}</div>`:''}
     ${c.status==='SUBMITTED'?`<div style="margin-top:8px"><button class="btn sm g" data-x="withdraw" data-v="${esc(c.claimId)}">Withdraw to change</button></div>`:''}</div>`;
 }
 function render(){
   const t=M.totals;
   if(M.noPolicy){$('body').innerHTML='<div class="card k">No expense policy applies to you yet - please ask HR.</div>';return;}
   let h=`<div class="grid"><div class="card"><div class="k">Claimed (month)</div><div class="v">${money(t.claimed)}</div></div><div class="card"><div class="k">Allowed (month)</div><div class="v">${money(t.allowed)}</div></div><div class="card"><div class="k">Advance open</div><div class="v">${money(M.advanceOutstanding)}</div></div></div>`;
+  h+=`<div class="k" style="margin-bottom:8px">Period <b>${esc(M.from)}</b> to <b>${esc(M.to)}</b>${M.payDue?` · claims for this period are paid by <b>${esc(M.payDue)}</b>`:''}</div>`;
   if(M.claims.length)h+='<h3>Claims for '+esc(M.month)+'</h3>'+M.claims.map(claimCard).join('');
   if(!M.closed&&M.deadline)h+=`<div class="k" style="margin-bottom:8px">Last day to add or send claims for this month: <b>${esc(M.deadline)}</b>. You can send more than one claim in a month.</div>`;
   if(M.closed)h+=`<div class="card err">The claim period for ${esc(M.month)} closed on ${esc(M.deadline)} - please ask HR if something is missing.</div>`;
