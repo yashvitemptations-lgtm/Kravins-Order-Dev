@@ -36,7 +36,7 @@ input,button{font:inherit}input{width:100%;background:var(--s3);border:1px solid
 <script src="payslip-render.js"></script>
 <script>
 const SCRIPT_URL='https://script.google.com/macros/s/AKfycbx-T8fM92q3ZevXZO46Y3syz4xGSy5TbjwF04p35dmgTdwE7araZxSbMkZA3s-26o0j/exec';
-const EXPECTED_APP_VERSION='2026.12.29-dev18';
+const EXPECTED_APP_VERSION='2026.12.30-dev19';
 const $=id=>document.getElementById(id),ES=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let ID='',PIN='';   // the PIN stays in memory only
 async function post(b){const r=await fetch(SCRIPT_URL,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(b)});return r.json();}

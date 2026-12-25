@@ -5,6 +5,7 @@ const exChip=s=>{const c={DRAFT:'y',SUBMITTED:'y',RETURNED:'y',REJECTED:'r',MGR_
 function exBody(h){const e=document.getElementById('exBody');if(e)e.innerHTML=h;}
 function vExp(){
   const subs=[['claims','🧾 Claims']];
+  if(P('exp.verify')||P('exp.view'))subs.push(['due','💳 To pay']);
   if(P('exp.advance')||P('exp.view'))subs.push(['adv','💼 Advances']);
   subs.push(['rep','📊 Reports']);
   if(P('exp.policy'))subs.push(['rules','⚙ Rates & rules']);
@@ -14,9 +15,24 @@ function vExp(){
 }
 async function exLoad(){
   if(!EXU.cfg){EXU.cfg=await call({action:'hrExpConfig'},false);if(!EXU.cfg)return;}
-  if(EXU.sub==='claims')exClaims();else if(EXU.sub==='adv')exAdv();else if(EXU.sub==='rep')exRep();else exRules();
+  if(EXU.sub==='claims')exClaims();else if(EXU.sub==='due')exDue();else if(EXU.sub==='adv')exAdv();else if(EXU.sub==='rep')exRep();else exRules();
 }
 const exEmpOpts=sel=>'<option value="">Choose…</option>'+((S.st&&S.st.employees)||[]).filter(e=>['Active','Notice'].indexOf(e.status)>=0).map(e=>'<option value="'+esc(e.empId)+'"'+(e.empId===sel?' selected':'')+'>'+esc(e.name)+' ('+esc(e.empId)+')</option>').join('');
+
+/* ───────── to pay (Accounts) ───────── */
+async function exDue(){
+  const d=await call({action:'hrExpDue',upto:EXU.upto||''},false);if(!d)return;EXU.due=d;
+  const w=d.waiting,canPay=P('exp.verify');
+  let h='<div class="card"><div class="row"><b>Waiting before payment</b></div><div class="k">With managers: <b>'+w.manager+'</b> · With Accounts to verify: <b>'+w.accounts+'</b> (₹'+fmt(w.accountsAmount)+') · Approved to be paid with salary: <b>'+w.withSalary+'</b></div></div>';
+  h+='<div class="card"><div class="row"><label class="k">Show claims due by<input id="du_upto" type="date" value="'+esc(EXU.upto||'')+'" style="max-width:170px"></label><button class="btn" data-e="duShow">Show</button><button class="btn g" data-e="duAll">Show all</button>'+(canPay?'<button class="btn g" data-e="duXlsx">Download Excel</button>':'')+'</div>';
+  h+='<div class="k" style="margin:6px 0">Approved claims to pay separately · today is '+esc(d.today)+' · total <b>₹'+fmt(d.total)+'</b>'+(d.overdue?' · <span style="color:#ef4444"><b>'+d.overdue+' overdue</b></span>':'')+'</div>';
+  h+='<table><tr>'+(canPay?'<th></th>':'')+'<th>Claim</th><th>Employee</th><th>Month</th><th>Pay by</th><th class="n">Amount</th>'+(d.canBank?'<th>Bank</th>':'')+'</tr>';
+  h+=d.rows.length?d.rows.map(r=>'<tr>'+(canPay?'<td><input type="checkbox" class="du_pick" value="'+esc(r.claimId)+'" data-amt="'+r.net+'" style="width:auto"></td>':'')+'<td>'+esc(r.claimId)+'</td><td>'+esc(r.name)+'<div class="k">'+esc(r.empId)+'</div></td><td>'+esc(r.month)+'</td><td>'+(r.payDue?esc(r.payDue):'<span class="k">not set</span>')+(r.overdue?' <span style="color:#ef4444">overdue</span>':'')+'</td><td class="n">'+fmt(r.net)+'</td>'+(d.canBank?'<td>'+(r.noBank?'<span style="color:#f59e0b">bank details missing</span>':esc(r.bankName)+' ····'+esc(r.accountLast4)+'<div class="k">'+esc(r.ifsc)+'</div>')+'</td>':'')+'</tr>').join(''):'<tr><td colspan="7" class="k">Nothing is waiting to be paid.</td></tr>';
+  h+='</table>';
+  if(canPay&&d.rows.length)h+='<div class="row" style="margin-top:10px"><button class="btn g sm" data-e="duTick">Tick all</button><b id="du_sum" class="k">Nothing ticked</b></div>'+(EXU.duAsk?'<div class="card" style="margin-top:8px"><div class="k">Mark the ticked claims as paid together. Money must already have been sent.</div><div class="row"><select id="du_mode" style="max-width:150px"><option>UPI</option><option>NEFT</option><option>IMPS</option><option>CHEQUE</option><option>CASH</option></select><input id="du_date" type="date" value="'+esc(d.today)+'" style="max-width:160px"><input id="du_ref" placeholder="Bank reference (UTR / cheque no.)" style="max-width:260px"></div><div class="row" style="margin-top:6px"><button class="btn ok" data-e="duGo">Yes, mark paid</button><button class="btn g" data-e="duNo">Not yet</button></div></div>':'<button class="btn ok" data-e="duAsk" style="margin-top:8px">Mark ticked as paid…</button>');
+  h+='</div>';exBody(h);
+}
+function exDueSum(){const p=[...document.querySelectorAll('.du_pick:checked')],t=p.reduce((a,x)=>a+Number(x.dataset.amt),0),el=document.getElementById('du_sum');if(el)el.textContent=p.length?p.length+' ticked · ₹'+fmt(t):'Nothing ticked';return p.map(x=>x.value);}
 
 /* ───────── claims ───────── */
 async function exClaims(){
@@ -108,6 +124,13 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-e]')
   const pm=()=>{const m=gv('ex_month');if(m)EXU.month=m;const s=document.getElementById('ex_status');if(s)EXU.status=s.value;};
   if(x==='sub'){EXU.sub=v;EXU.sel='';render();}
   else if(x==='show'){pm();EXU.sel='';exLoad();}
+  else if(x==='duShow'){EXU.upto=gv('du_upto');EXU.duAsk=false;exDue();}
+  else if(x==='duAll'){EXU.upto='';EXU.duAsk=false;exDue();}
+  else if(x==='duTick'){const a=document.querySelectorAll('.du_pick'),all=[...a].every(c=>c.checked);a.forEach(c=>c.checked=!all);exDueSum();}
+  else if(x==='duAsk'){if(!exDueSum().length){msg('Tick the claims first',true);return;}EXU.duKeep=exDueSum();EXU.duAsk=true;await exDue();(EXU.duKeep||[]).forEach(id=>{const c=[...document.querySelectorAll('.du_pick')].find(y=>y.value===id);if(c)c.checked=true;});exDueSum();}
+  else if(x==='duNo'){EXU.duAsk=false;exDue();}
+  else if(x==='duGo'){const ids=exDueSum();if(!ids.length){msg('Tick the claims first',true);return;}const d=await call({action:'hrExpPayBatch',claimIds:ids,mode:gv('du_mode'),payDate:gv('du_date'),ref:gv('du_ref')},true);if(d){EXU.duAsk=false;exDue();}}
+  else if(x==='duXlsx'){const d=await call({action:'hrExpDueExport',upto:EXU.upto||''},false);if(!d)return;XlsxMini.downloadXlsx('expenses-to-pay.xlsx',[{name:'To pay',rows:[d.header].concat(d.rows)}]);msg('Downloaded expenses-to-pay.xlsx');}
   else if(x==='open'){exDetail(v);}
   else if(x==='close'){EXU.sel='';const b=document.getElementById('exDet');if(b)b.innerHTML='';}
   else if(x==='act'){const body={action:'hrExpAct',claimId:EXU.sel,act:v,note:gv('ex_note')};
@@ -127,3 +150,4 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-e]')
   else if(x==='xlsx'){pm();const d=await call({action:'hrExpExport',month:EXU.month},false);if(!d)return;
     XlsxMini.downloadXlsx('expenses-'+(d.month||'all')+'.xlsx',[{name:'Claims',rows:d.claims},{name:'Entries',rows:d.entries},{name:'Advances',rows:d.advances}]);msg('Downloaded expenses-'+(d.month||'all')+'.xlsx');}
 });
+document.addEventListener('change',e=>{if(e.target.classList&&e.target.classList.contains('du_pick'))exDueSum();});
