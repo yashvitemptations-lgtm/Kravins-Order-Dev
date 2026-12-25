@@ -5252,7 +5252,7 @@ async function loadAudit(){
 
 
 // ═══ VERSION CHECK (non-blocking banner) ═══
-const EXPECTED_APP_VERSION='2026.12.30-dev19';
+const EXPECTED_APP_VERSION='2026.12.31-dev20';
 async function checkAppVersion(){
   try{
     const r=await fetch(SCRIPT_URL+'?action=version&t='+Date.now());const d=await r.json();
