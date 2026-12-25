@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#050a14">
+<title>HR Console · Kravins</title>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#050a14;--s1:#0a1222;--s2:#0f1a2e;--s3:#152238;--bdr:#1e3152;--acc:#3b82f6;--grn:#22c55e;--ylw:#eab308;--red:#ef4444;--txt:#f1f5f9;--mut:#7c8aa5;--f:'Outfit',sans-serif}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{font-family:var(--f);background:var(--bg);color:var(--txt);min-height:100vh;padding:0 0 60px}
+.wrap{max-width:1100px;margin:0 auto;padding:0 14px}
+.dev{background:#b91c1c;color:#fff;text-align:center;font:800 11px var(--f);padding:4px;letter-spacing:.5px}
+#ver{background:#92400e;color:#fff;text-align:center;font:700 12px var(--f);padding:6px 10px}
+.hdr{padding:14px 0 8px;display:flex;align-items:center;gap:10px;justify-content:space-between;flex-wrap:wrap}
+.hdr h1{font-size:19px;font-weight:800}.sub{font-size:11px;color:var(--mut)}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding:6px 0 10px;border-bottom:1px solid var(--bdr);margin-bottom:12px}
+.tab{background:var(--s2);border:1px solid var(--bdr);color:var(--mut);border-radius:10px;padding:8px 14px;font-weight:700;font-size:13px;cursor:pointer;white-space:nowrap}
+.tab.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.card{background:var(--s2);border:1px solid var(--bdr);border-radius:14px;padding:12px 14px;margin-bottom:12px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
+.g2{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px 10px}
+label{font-size:11px;color:var(--mut);display:block;margin:0 0 3px}
+input,select,textarea,button{font:inherit}
+input,select,textarea{width:100%;background:var(--s3);border:1px solid var(--bdr);color:var(--txt);border-radius:9px;padding:8px 10px;font-size:13.5px}
+input[readonly]{opacity:.6}input[type=checkbox]{width:auto}
+.btn{background:var(--acc);color:#fff;border:0;border-radius:9px;padding:9px 14px;font-weight:800;font-size:13px;cursor:pointer}
+.btn.g{background:var(--s3);border:1px solid var(--bdr);color:var(--txt)}.btn.r{background:#7f1d1d}.btn.ok{background:#15803d}
+.btn.sm{padding:5px 10px;font-size:12px}
+.k{font-size:11px;color:var(--mut)}.v{font-size:20px;font-weight:900;margin-top:1px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:8px 0}
+.kpis>div{background:var(--s3);border-radius:10px;padding:8px 10px}
+.tw{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:12.5px}
+th{color:var(--mut);font-weight:600;text-align:left;padding:6px 6px;border-bottom:1px solid var(--bdr);white-space:nowrap}
+td{padding:7px 6px;border-bottom:1px solid var(--bdr);vertical-align:middle}td.n,th.n{text-align:right}
+tr.cl{cursor:pointer}tr.cl:hover td{background:var(--s3)}
+.chip{display:inline-block;font-size:10px;font-weight:800;padding:2px 8px;border-radius:9px;border:1px solid var(--bdr)}
+.chip.g{color:#86efac;border-color:#166534}.chip.y{color:#fde047;border-color:#854d0e}.chip.r{color:#fca5a5;border-color:#7f1d1d}.chip.b{color:#93c5fd;border-color:#1e40af}
+h2{font-size:15px;margin:2px 0 8px}h3{font-size:13px;margin:10px 0 6px;color:#cbd5e1}
+#msg{position:sticky;top:0;z-index:5;padding:9px 12px;border-radius:10px;margin-bottom:10px;font-size:13px;font-weight:700;display:none}
+#msg.ok{display:block;background:#14532d;color:#bbf7d0}#msg.er{display:block;background:#7f1d1d;color:#fecaca}
+.warn{color:#fde047;font-size:12px}
+@media(max-width:640px){.hdr h1{font-size:17px}}
+</style>
+<script src="ui-extras.js"></script>
+</head>
+<body>
+<div class="dev">LOAD-TEST VERSION — test data only — not the live app</div>
+<div class="wrap">
+<div id="login" style="padding-top:40px;max-width:380px;margin:0 auto">
+  <h1 style="font-size:22px;font-weight:800;margin-bottom:4px">HR Console</h1>
+  <div class="sub" style="margin-bottom:16px">Employees, salary structure and access. Leave the user ID empty to use the admin PIN.</div>
+  <label>User ID (HR / Accounts / Senior)</label><input id="lu" placeholder="Leave empty for admin" autocomplete="username" autocapitalize="characters">
+  <div style="height:8px"></div>
+  <label>PIN</label><input id="lp" type="password" inputmode="numeric" autocomplete="current-password">
+  <div style="height:10px"></div>
+  <button class="btn" style="width:100%" onclick="doLogin()">Login →</button>
+  <div id="lerr" class="warn" style="margin-top:8px;color:#fca5a5"></div>
+</div>
+<div id="app" style="display:none">
+  <div class="hdr"><div><h1>👥 HR Console</h1><div class="sub" id="who"></div></div><button class="btn g sm" onclick="location.reload()">Log out</button></div>
+  <div class="tabs" id="tabs"></div>
+  <div id="msg"></div>
+  <div id="body"></div>
+</div>
+</div>
+<script src="xlsx-mini.js"></script>
+<script>
+const SCRIPT_URL='https://script.google.com/macros/s/AKfycbyjzuGyaRxJERil_9v3IlyytgYp1aoatMJiA-JMpFE1G3mCEcLxm1EHkiOTzUdej0v4/exec';
+const EXPECTED_APP_VERSION='2026.12.30-dev19';
+// The PIN lives only in memory for this page - never in browser storage.
+const S={uid:'',pin:'',st:null,perms:[],isAdmin:false,tab:'emp',empSel:null,empHist:[],salEmp:'',salRows:[],newEmp:false,tplEdit:null,compEdit:null};
+const LE={}; // line editors
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=n=>Number(n||0).toLocaleString('en-IN',{maximumFractionDigits:2});
+const P=p=>S.isAdmin||S.perms.indexOf(p)>=0;
+async function post(b){const r=await fetch(SCRIPT_URL,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(Object.assign({userId:S.uid,pin:S.pin},b))});return r.json();}
+function msg(t,bad){const m=document.getElementById('msg');m.className=bad?'er':'ok';m.textContent=t;if(!bad)setTimeout(()=>{if(m.textContent===t)m.className='';},6000);window.scrollTo({top:0,behavior:'smooth'});}
+async function call(b,okMsg){let d;try{d=await post(b);}catch(e){msg('Could not reach the server. Nothing was changed. Try again.',true);return null;}
+  if(!d||!d.ok){msg((d&&d.error)||'Failed',true);return null;}if(okMsg!==false)msg(d.message||okMsg||'Done');return d;}
+
+async function doLogin(){
+  S.uid=document.getElementById('lu').value.trim();S.pin=document.getElementById('lp').value.trim();document.getElementById('lp').value='';
+  const e=document.getElementById('lerr');e.textContent='Checking…';
+  let d;try{d=await post({action:'hrLogin'});}catch(x){e.textContent='Could not reach the server';return;}
+  if(!d.ok){e.textContent=d.error||'Login failed';S.pin='';return;}
+  S.perms=d.perms;S.isAdmin=d.isAdmin;e.textContent='';
+  document.getElementById('login').style.display='none';document.getElementById('app').style.display='block';
+  document.getElementById('who').textContent=d.actor+' · '+d.role;
+  S.tab=P('emp.view')?'emp':'sal';await reload();checkVersion();
+}
+async function reload(){const d=await call({action:'hrState'},false);if(!d)return;S.st=d;render();}
+function tabsDef(){const t=[];if(P('emp.view'))t.push(['emp','👥 Employees']);if(P('salary.view'))t.push(['sal','💰 Salary']);if(P('salary.view')||P('comp.edit'))t.push(['cmp','🧩 Components & templates']);if(P('att.view'))t.push(['att','📅 Attendance & Leave']);if(P('payroll.view'))t.push(['pay','💵 Payroll']);if(P('exp.view'))t.push(['exp','🧾 Expenses']);if(S.isAdmin)t.push(['acc','⚙ Access'],['aud','🧾 Audit']);return t;}
+function render(){
+  document.getElementById('tabs').innerHTML=tabsDef().map(t=>'<div class="tab'+(S.tab===t[0]?' on':'')+'" data-a="tab" data-v="'+t[0]+'">'+t[1]+'</div>').join('');
+  const b=document.getElementById('body');
+  b.innerHTML=S.tab==='emp'?vEmp():S.tab==='sal'?vSal():S.tab==='cmp'?vCmp():S.tab==='att'?vAtt():S.tab==='pay'?vPay():S.tab==='exp'?vExp():S.tab==='acc'?vAcc():vAud();
+  if(S.tab==='aud'&&!S.audit)loadAudit();
+  document.querySelectorAll('[data-le]').forEach(x=>{});
+  Object.keys(LE).forEach(k=>{if(document.getElementById('le_'+k))leDraw(k);});
+}
+
+/* ───────── Employees ───────── */
+function vEmp(){
+  const st=S.st,q=(S.q||'').toLowerCase(),f=S.fs||'';
+  const rows=st.employees.filter(e=>(!f||e.status===f)&&(!q||(e.empId+' '+e.name+' '+e.designation).toLowerCase().indexOf(q)>=0));
+  let h='<div class="card"><div class="row"><input id="q" placeholder="Search ID, name, designation" value="'+esc(S.q||'')+'" style="max-width:260px" data-in="q">'
+   +'<select id="fs" data-ch="fs" style="max-width:150px"><option value="">All statuses</option>'+['Active','Notice','Resigned','Terminated','Exited'].map(s=>'<option'+(f===s?' selected':'')+'>'+s+'</option>').join('')+'</select>'
+   +(P('emp.edit')?'<button class="btn" data-a="newemp">+ New employee</button><button class="btn g" data-a="sync">Import people from Structure tab</button>':'')
+   +'<button class="btn g" data-a="expemp">Download CSV</button></div>'
+   +'<div class="k">'+rows.length+' of '+st.employees.length+' employees. Reporting manager is read from the Structure tab.</div>'
+   +'<div class="tw"><table><tr><th>ID</th><th>Name</th><th>Designation</th><th>Department</th><th>Status</th><th>Manager</th><th>Joined</th></tr>'
+   +rows.map(e=>'<tr class="cl" data-a="emp" data-v="'+esc(e.empId)+'"><td>'+esc(e.empId)+'</td><td>'+esc(e.name)+'</td><td>'+esc(e.designation)+'</td><td>'+esc(e.department)+'</td><td>'+chipS(e.status)+'</td><td>'+esc(e.manager)+'</td><td>'+(e.doj?esc(e.doj):'<span class="warn">missing</span>')+'</td></tr>').join('')
+   +'</table></div></div>';
+  if(S.newEmp)h+=empForm(null);else if(S.empSel){const e=st.employees.filter(x=>x.empId===S.empSel)[0];if(e)h+=empForm(e);}
+  return h;
+}
+function chipS(s){const c=s==='Active'?'g':s==='Notice'?'y':'r';return '<span class="chip '+c+'">'+esc(s)+'</span>';}
+function dl(id,arr){return '<datalist id="'+id+'">'+(arr||[]).map(x=>'<option value="'+esc(x)+'">').join('')+'</datalist>';}
+function fld(id,label,val,o){o=o||{};return '<div><label>'+label+'</label><input id="'+id+'" value="'+esc(val)+'"'+((o.ro||!P('emp.edit'))?' readonly':'')+(o.list?' list="'+o.list+'"':'')+(o.ph?' placeholder="'+o.ph+'"':'')+'></div>';}
+function empForm(e){
+  const isNew=!e,L=S.st.lists,v=e||{},ro=!isNew;
+  let h='<div class="card"><h2>'+(isNew?'New employee':esc(v.name)+' · '+esc(v.empId))+'</h2>'+dl('dsg',L.DESIGNATION)+dl('dpt',L.DEPARTMENT)+dl('cat',L.CATEGORY)
+   +'<div class="g2">'+fld('f_empId','Employee ID',v.empId||'',{ro:ro,ph:'e.g. SMABD3 or E010'})+fld('f_name','Name',v.name||'')
+   +fld('f_designation','Designation'+(ro?' (change by event below)':''),v.designation||'',{ro:ro,list:'dsg'})+fld('f_department','Department',v.department||'',{list:'dpt'})+fld('f_category','Category',v.category||'',{list:'cat'})
+   +'<div><label>Date of joining</label><input id="f_doj" type="date" value="'+esc(v.doj||'')+'"'+(P('emp.edit')?'':' disabled')+'></div>'
+   +fld('f_mobile','Mobile',v.mobile||'')+fld('f_email','Email',v.email||'')+fld('f_address','Address',v.address||'')+fld('f_city','City',v.city||'')+fld('f_state','State',v.state||'')
+   +fld('f_baseLocation','Base location',v.baseLocation||'')+fld('f_territory','Territory'+(ro?' (change by event below)':''),v.territory||'',{ro:ro})
+   +fld('f_attPolicy','Attendance policy',v.attPolicy||'',{ph:'used from phase 2'})+fld('f_leavePolicy','Leave policy',v.leavePolicy||'',{ph:'used from phase 2'})+fld('f_tadaPolicy','TA/DA policy',v.tadaPolicy||'',{ph:'later'})+fld('f_incentiveMap','Incentive mapping',v.incentiveMap||'',{ph:'later'})+'</div>';
+  if(P('bank.view')){const be=P('bank.edit');h+='<h3>Bank details (restricted)</h3><div class="g2">'+fld('f_bankName','Bank',v.bankName||'',{ro:!be})+fld('f_accountNo','Account number',v.accountNo||'',{ro:!be})+fld('f_ifsc','IFSC',v.ifsc||'',{ro:!be})+fld('f_accountHolder','Account holder',v.accountHolder||'',{ro:!be})+'</div>';}
+  if(P('emp.edit'))h+='<div class="row" style="margin-top:10px"><button class="btn ok" data-a="saveemp">Save</button><button class="btn g" data-a="closeemp">Close</button></div>';
+  if(!isNew&&P('emp.edit')){
+    h+='<h3>Lifecycle event</h3><div class="g2"><div><label>Event</label><select id="ev_t">'+['PROMOTION','DESIGNATION_CHANGE','TERRITORY_CHANGE','TRANSFER','MANAGER_CHANGE','RESIGN','TERMINATE','EXIT','REJOIN'].map(x=>'<option>'+x+'</option>').join('')+'</select></div>'
+     +'<div><label>Effective date</label><input id="ev_d" type="date"></div><div><label>New value (designation / territory / location / manager)</label><input id="ev_v" list="dsg"></div><div><label>Note</label><input id="ev_n"></div></div>'
+     +'<div class="row" style="margin-top:8px"><button class="btn" data-a="event">Record event</button></div>';
+  }
+  if(!isNew){h+='<h3>History</h3><div class="tw"><table><tr><th>Event</th><th>Effective</th><th>Before</th><th>After</th><th>Note</th><th>By</th></tr>'
+     +(S.empHist||[]).map(x=>'<tr><td>'+esc(x.event)+'</td><td>'+esc(x.effective)+'</td><td>'+esc(x.before)+'</td><td>'+esc(x.after)+'</td><td>'+esc(x.note)+'</td><td>'+esc(x.by)+'</td></tr>').join('')+'</table></div>';}
+  return h+'</div>';
+}
+function readEmp(isNew,cur){
+  const g=id=>document.getElementById(id)?document.getElementById(id).value.trim():'';
+  const o={empId:isNew?g('f_empId'):cur.empId,name:g('f_name'),designation:isNew?g('f_designation'):cur.designation,department:g('f_department'),category:g('f_category'),doj:g('f_doj'),mobile:g('f_mobile'),email:g('f_email'),
+    address:g('f_address'),city:g('f_city'),state:g('f_state'),baseLocation:g('f_baseLocation'),territory:isNew?g('f_territory'):cur.territory,attPolicy:g('f_attPolicy'),leavePolicy:g('f_leavePolicy'),tadaPolicy:g('f_tadaPolicy'),incentiveMap:g('f_incentiveMap')};
+  if(P('bank.edit')){o.bankName=g('f_bankName');o.accountNo=g('f_accountNo');o.ifsc=g('f_ifsc');o.accountHolder=g('f_accountHolder');}
+  return o;
+}
+async function openEmp(id){S.empSel=id;S.newEmp=false;S.empHist=[];render();const d=await call({action:'hrEmpHistory',empId:id},false);if(d){S.empHist=d.history;render();}}
+
+/* ───────── Salary ───────── */
+function calc(lines){
+  const comps={};S.st.components.forEach(c=>comps[c.code]=c);const by={};lines.forEach(l=>by[l.comp]=l);const memo={},stack={};
+  function amt(l){if(memo[l.comp]!==undefined)return memo[l.comp];let v=0;
+    if(l.calc==='FIXED')v=Number(l.amount)||0;else if(l.calc==='PERCENT'){if(stack[l.comp])throw new Error('Percentages form a loop');const b=by[l.base];if(!b)throw new Error(l.comp+': choose a base that is in this salary');
+      if(b.calc!=='FIXED'&&b.calc!=='PERCENT')throw new Error(l.comp+': base has no fixed amount');stack[l.comp]=1;v=amt(b)*(Number(l.pct)||0)/100;delete stack[l.comp];}
+    memo[l.comp]=Math.round(v*100)/100;return memo[l.comp];}
+  const r={fixed:0,variable:0,ded:0,emp:0,rows:[]};
+  lines.forEach(l=>{const c=comps[l.comp]||{type:l.type||''};const m=amt(l);r.rows.push(m);if(l.calc==='EXTERNAL'||l.calc==='MANUAL')return;
+    if(c.type==='EARNING_FIXED')r.fixed+=m;else if(c.type==='EARNING_VARIABLE')r.variable+=m;else if(c.type==='DEDUCTION')r.ded+=m;else if(c.type==='EMPLOYER')r.emp+=m;});
+  r.ctc=r.fixed+r.variable+r.emp;r.take=r.fixed+r.variable-r.ded;return r;
+}
+function totalsHtml(t){return '<div class="kpis"><div><div class="k">Fixed gross / month</div><div class="v">₹'+fmt(t.fixedGross!==undefined?t.fixedGross:t.fixed)+'</div></div>'
+  +'<div><div class="k">Monthly CTC</div><div class="v">₹'+fmt(t.monthlyCTC!==undefined?t.monthlyCTC:t.ctc)+'</div></div><div><div class="k">Annual CTC</div><div class="v">₹'+fmt(t.annualCTC!==undefined?t.annualCTC:t.ctc*12)+'</div></div>'
+  +'<div><div class="k">Deductions</div><div class="v">₹'+fmt(t.deductions!==undefined?t.deductions:t.ded)+'</div></div><div><div class="k">Employer cost</div><div class="v">₹'+fmt(t.employer!==undefined?t.employer:t.emp)+'</div></div>'
+  +'<div><div class="k">Expected take-home</div><div class="v">₹'+fmt(t.takeHome!==undefined?t.takeHome:t.take)+'</div></div></div>';}
+function vSal(){
+  const st=S.st;let h='';
+  const pend=(st.salary||[]).filter(s=>s.status==='PENDING');
+  if(pend.length)h+='<div class="card"><h2>Waiting for approval ('+pend.length+')</h2><div class="tw"><table><tr><th>Employee</th><th>From</th><th class="n">Gross</th><th class="n">CTC</th><th>Prepared by</th><th></th></tr>'
+    +pend.map(s=>{const e=empName(s.empId);return '<tr><td>'+esc(e)+' · '+esc(s.empId)+'</td><td>'+esc(s.from)+'</td><td class="n">₹'+fmt(s.monthlyGross)+'</td><td class="n">₹'+fmt(s.monthlyCTC)+'</td><td>'+esc(s.createdBy)+'</td><td>'
+      +'<button class="btn g sm" data-a="salopen" data-v="'+esc(s.empId)+'">View</button> '+(P('salary.approve')?'<input id="dn_'+esc(s.assignId)+'" placeholder="Note (needed to reject)" style="width:170px;display:inline-block"> <button class="btn ok sm" data-a="dec" data-v="'+esc(s.assignId)+'|approve">Approve</button> <button class="btn r sm" data-a="dec" data-v="'+esc(s.assignId)+'|reject">Reject</button>':'')+'</td></tr>';}).join('')+'</table></div></div>';
+  h+='<div class="card"><div class="row"><div style="min-width:240px;flex:1"><label>Employee</label><select id="se" data-ch="se"><option value="">Choose…</option>'
+    +st.employees.map(e=>'<option value="'+esc(e.empId)+'"'+(S.salEmp===e.empId?' selected':'')+'>'+esc(e.empId)+' · '+esc(e.name)+'</option>').join('')+'</select></div>'
+    +'<button class="btn g" data-a="expsal" style="margin-top:16px">Download current salary register (CSV)</button></div>';
+  if(S.salEmp)h+=salaryOf();
+  return h+'</div>';
+}
+function empName(id){const e=S.st.employees.filter(x=>x.empId===id)[0];return e?e.name:id;}
+function salaryOf(){
+  const rows=S.salRows||[];let h='';const cur=rows.filter(r=>r.current)[0];
+  h+='<h2>Current salary structure</h2>';
+  if(cur)h+=salTable(cur)+totalsHtml(cur.totals)+'<div class="k">Effective '+esc(cur.from)+' · approved by '+esc(cur.decidedBy)+' · '+esc(cur.assignId)+'</div>';else h+='<div class="k">No approved structure is running today.</div>';
+  h+='<h3>All revisions</h3><div class="tw"><table><tr><th>ID</th><th>From</th><th>To</th><th class="n">Gross</th><th class="n">CTC</th><th>Status</th><th>Reason</th><th>By</th><th></th></tr>'
+   +rows.slice().reverse().map(r=>'<tr><td>'+esc(r.assignId)+'</td><td>'+esc(r.from)+'</td><td>'+esc(r.to||'—')+'</td><td class="n">₹'+fmt(r.monthlyGross)+'</td><td class="n">₹'+fmt(r.monthlyCTC)+'</td><td>'+chipSal(r.status)+'</td><td>'+esc(r.reason)+'</td><td>'+esc(r.createdBy)+'</td><td><button class="btn g sm" data-a="salshow" data-v="'+esc(r.assignId)+'">Lines</button></td></tr>').join('')+'</table></div>';
+  if(S.salShow){const r=rows.filter(x=>x.assignId===S.salShow)[0];if(r)h+='<h3>'+esc(r.assignId)+' — lines</h3>'+salTable(r)+totalsHtml(r.totals);}
+  if(P('salary.edit'))h+=reviseForm();
+  return h;
+}
+function chipSal(s){return '<span class="chip '+(s==='APPROVED'?'g':s==='PENDING'?'y':'r')+'">'+esc(s)+'</span>';}
+function salTable(r){const t=r.totals;return '<div class="tw"><table><tr><th>Component</th><th>Type</th><th>How</th><th class="n">Monthly ₹</th><th>Paid</th></tr>'
+  +r.lines.map((l,i)=>{const m=t.lines[i];const how=l.calc==='FIXED'?'Fixed':l.calc==='PERCENT'?l.pct+'% of '+l.base:l.calc==='EXTERNAL'?'From '+l.source:'Manual each time';
+    return '<tr><td>'+esc(l.name)+'</td><td>'+esc(l.type.replace('_',' ').toLowerCase())+'</td><td>'+esc(how)+'</td><td class="n">'+(l.calc==='EXTERNAL'||l.calc==='MANUAL'?'—':fmt(m.monthly))+'</td><td>'+(l.type==='EARNING_VARIABLE'?esc(l.payout.toLowerCase()):'')+'</td></tr>';}).join('')+'</table></div>';}
+function reviseForm(){
+  const e=S.st.employees.filter(x=>x.empId===S.salEmp)[0];if(!e||['Active','Notice'].indexOf(e.status)<0)return '<div class="warn" style="margin-top:10px">This employee has left — salary cannot be changed.</div>';
+  if(!LE.rev)LE.rev={lines:[]};
+  const tpls=(S.st.templates||[]).filter(t=>t.active);
+  return '<h3>'+((S.salRows||[]).some(r=>r.status==='APPROVED')?'New revision':'Set the salary structure')+'</h3><div class="g2"><div><label>Effective from</label><input id="rv_from" type="date"></div>'
+   +'<div><label>Start from a template</label><select id="rv_tpl" data-ch="rvtpl"><option value="">— none —</option>'+tpls.map(t=>'<option value="'+esc(t.templateId)+'">'+esc(t.name)+'</option>').join('')+'</select></div>'
+   +'<div><label>Reason (needed for a revision)</label><input id="rv_reason" placeholder="e.g. Annual hike"></div></div>'
+   +'<div id="le_rev"></div><div class="row" style="margin-top:8px"><button class="btn ok" data-a="salsave">Save for approval</button>'+(P('salary.approve')?'<button class="btn" data-a="salsaveapp">Save and approve</button>':'')+'</div>';
+}
+async function loadSal(id){S.salEmp=id;S.salShow='';S.salRows=[];LE.rev={lines:[]};render();if(!id)return;const d=await call({action:'hrSalaryOf',empId:id},false);if(d){S.salRows=d.salary;render();}}
+
+/* line editor (shared by revisions and templates) */
+function leDraw(k){
+  const el=document.getElementById('le_'+k);if(!el)return;const L=LE[k].lines,comps=S.st.components.filter(c=>c.active);
+  let h='<div class="tw"><table><tr><th>Component</th><th>How</th><th>Amount / %</th><th>Base</th><th>Paid</th><th class="n">Monthly ₹</th><th></th></tr>';
+  let t=null,err='';try{t=calc(L);}catch(e){err=e.message;}
+  L.forEach((l,i)=>{const c=S.st.components.filter(x=>x.code===l.comp)[0]||{type:''};
+    h+='<tr><td><select data-le="'+k+'" data-i="'+i+'" data-f="comp">'+comps.map(x=>'<option value="'+esc(x.code)+'"'+(x.code===l.comp?' selected':'')+'>'+esc(x.name)+'</option>').join('')+'</select></td>'
+     +'<td><select data-le="'+k+'" data-i="'+i+'" data-f="calc">'+['FIXED','PERCENT','EXTERNAL','MANUAL'].map(x=>'<option'+(x===l.calc?' selected':'')+'>'+x+'</option>').join('')+'</select></td>'
+     +'<td>'+(l.calc==='FIXED'?'<input type="number" min="0" step="0.01" data-le="'+k+'" data-i="'+i+'" data-f="amount" value="'+esc(l.amount)+'">':l.calc==='PERCENT'?'<input type="number" min="0" step="0.01" data-le="'+k+'" data-i="'+i+'" data-f="pct" value="'+esc(l.pct)+'">':'<span class="k">'+(l.calc==='EXTERNAL'?esc(l.source||'external'):'entered at payroll')+'</span>')+'</td>'
+     +'<td>'+(l.calc==='PERCENT'?'<select data-le="'+k+'" data-i="'+i+'" data-f="base">'+L.filter(x=>x.comp!==l.comp).map(x=>'<option value="'+esc(x.comp)+'"'+(x.comp===l.base?' selected':'')+'>'+esc(x.comp)+'</option>').join('')+'</select>':'')+'</td>'
+     +'<td>'+(c.type==='EARNING_VARIABLE'?'<select data-le="'+k+'" data-i="'+i+'" data-f="payout">'+['MONTHLY','SEPARATE','QUARTERLY','ANNUAL','HOLD'].map(x=>'<option'+(x===l.payout?' selected':'')+'>'+x+'</option>').join('')+'</select>':'')+'</td>'
+     +'<td class="n" id="lm_'+k+'_'+i+'">'+(t?fmt(t.rows[i]):'')+'</td><td><button class="btn g sm" data-a="lerm" data-v="'+k+'|'+i+'">✕</button></td></tr>';});
+  h+='</table></div><div class="row" style="margin-top:6px"><select id="ladd_'+k+'" style="max-width:260px">'+comps.map(x=>'<option value="'+esc(x.code)+'">'+esc(x.name)+' ('+x.type.replace('_',' ').toLowerCase()+')</option>').join('')+'</select><button class="btn g sm" data-a="ladd" data-v="'+k+'">+ Add line</button></div>'
+    +'<div id="lt_'+k+'">'+(t?totalsHtml(t):'<div class="warn">'+esc(err)+'</div>')+'</div>';
+  el.innerHTML=h;
+}
+function leTotals(k){const L=LE[k].lines;let t=null,err='';try{t=calc(L);}catch(e){err=e.message;}
+  const d=document.getElementById('lt_'+k);if(d)d.innerHTML=t?totalsHtml(t):'<div class="warn">'+esc(err)+'</div>';if(t)L.forEach((l,i)=>{const c=document.getElementById('lm_'+k+'_'+i);if(c)c.textContent=fmt(t.rows[i]);});}
+function leLine(code){const c=S.st.components.filter(x=>x.code===code)[0];return {comp:code,calc:c.calc,amount:0,pct:0,base:c.base||'',source:c.source||'',payout:'MONTHLY'};}
+function leSend(k){return LE[k].lines.map(l=>({comp:l.comp,calc:l.calc,amount:l.amount,pct:l.pct,base:l.base,source:l.source,payout:l.payout}));}
+
+/* ───────── Components & templates & lists ───────── */
+function vCmp(){
+  const st=S.st,ed=P('comp.edit');let h='<div class="card"><h2>Salary components</h2><div class="k">Add any earning or deduction (for example PF or ESI) here — no software change is needed.</div><div class="tw"><table><tr><th>Code</th><th>Name</th><th>Type</th><th>Default</th><th>Base / source</th><th>Active</th><th></th></tr>'
+   +st.components.map(c=>'<tr><td>'+esc(c.code)+'</td><td>'+esc(c.name)+'</td><td>'+esc(c.type.replace('_',' ').toLowerCase())+'</td><td>'+esc(c.calc)+'</td><td>'+esc(c.base||c.source)+'</td><td>'+(c.active?'Yes':'<span class="warn">No</span>')+'</td><td>'+(ed?'<button class="btn g sm" data-a="cedit" data-v="'+esc(c.code)+'">Edit</button>':'')+'</td></tr>').join('')+'</table></div>';
+  if(ed){const c=S.compEdit||{code:'',name:'',type:'EARNING_FIXED',calc:'FIXED',base:'',source:'',active:true,sort:100,notes:''};
+    h+='<h3>'+(S.compEdit?'Edit '+esc(c.code):'Add a component')+'</h3><div class="g2">'+fld('c_code','Code',c.code,{ro:!!S.compEdit,ph:'e.g. PF_EE'})+fld('c_name','Name',c.name)
+     +'<div><label>Type</label><select id="c_type"'+(S.compEdit?' disabled':'')+'>'+['EARNING_FIXED','EARNING_VARIABLE','DEDUCTION','EMPLOYER'].map(x=>'<option'+(x===c.type?' selected':'')+'>'+x+'</option>').join('')+'</select></div>'
+     +'<div><label>Default calculation</label><select id="c_calc">'+['FIXED','PERCENT','EXTERNAL','MANUAL'].map(x=>'<option'+(x===c.calc?' selected':'')+'>'+x+'</option>').join('')+'</select></div>'
+     +'<div><label>Base component (for percent)</label><select id="c_base"><option value="">—</option>'+st.components.filter(x=>x.type.indexOf('EARNING')===0&&x.code!==c.code).map(x=>'<option'+(x.code===c.base?' selected':'')+'>'+esc(x.code)+'</option>').join('')+'</select></div>'
+     +fld('c_source','Source module (for external)',c.source,{ph:'INCENTIVE_ENGINE'})+'<div><label>Sort order</label><input id="c_sort" type="number" value="'+esc(c.sort)+'"></div><div><label>Active</label><select id="c_active"><option'+(c.active?' selected':'')+'>Yes</option><option'+(!c.active?' selected':'')+'>No</option></select></div></div>'
+     +'<div class="row" style="margin-top:8px"><button class="btn ok" data-a="csave">Save component</button>'+(S.compEdit?'<button class="btn g" data-a="ccancel">Cancel</button>':'')+'</div>';}
+  h+='</div>';
+  if(P('salary.view')){h+='<div class="card"><h2>Salary templates</h2><div class="k">A template is a starting point. Editing one never changes people already on it.</div><div class="tw"><table><tr><th>ID</th><th>Name</th><th>For</th><th>Lines</th><th>Version</th><th></th></tr>'
+    +(st.templates||[]).map(t=>'<tr><td>'+esc(t.templateId)+'</td><td>'+esc(t.name)+'</td><td>'+esc(t.appliesTo)+'</td><td>'+t.lines.length+'</td><td>'+t.version+'</td><td>'+(ed?'<button class="btn g sm" data-a="tedit" data-v="'+esc(t.templateId)+'">Edit</button>':'')+'</td></tr>').join('')+'</table></div>';
+    if(ed){const t=S.tplEdit||{templateId:'',name:'',appliesTo:''};if(!LE.tpl)LE.tpl={lines:[]};
+      h+='<h3>'+(S.tplEdit?'Edit '+esc(t.templateId):'New template')+'</h3><div class="g2">'+fld('t_name','Template name',t.name,{ph:'e.g. Salesman standard'})+fld('t_for','Applies to (designation)',t.appliesTo,{list:'dsg2'})+'</div>'+dl('dsg2',st.lists.DESIGNATION)
+       +'<div id="le_tpl"></div><div class="row" style="margin-top:8px"><button class="btn ok" data-a="tsave">Save template</button>'+(S.tplEdit?'<button class="btn g" data-a="tcancel">Cancel</button>':'')+'</div>';}
+    h+='</div>';}
+  if(P('list.edit')){h+='<div class="card"><h2>Designations, departments and categories</h2><div class="k">These lists are data. Add or switch off values any time.</div>';
+    ['DESIGNATION','DEPARTMENT','CATEGORY'].forEach(k=>{h+='<div class="row"><div style="min-width:120px"><b>'+k.toLowerCase()+'</b></div>'+(st.lists[k]||[]).map(v=>'<span class="chip b">'+esc(v)+'</span>').join(' ')+'<input id="ln_'+k+'" placeholder="add new" style="max-width:170px"><button class="btn g sm" data-a="ladd2" data-v="'+k+'">Add</button></div>';});
+    h+='</div>';}
+  return h;
+}
+
+/* ───────── Access (admin) ───────── */
+function vAcc(){
+  const st=S.st;let h='<div class="card"><h2>Salary approval rule</h2><div class="row"><span>Maker-checker (the person who prepares a salary cannot approve it): <b>'+(st.settings.SAL_MAKER_CHECKER==='Y'?'ON':'OFF')+'</b></span>'
+   +'<button class="btn g sm" data-a="mc" data-v="'+(st.settings.SAL_MAKER_CHECKER==='Y'?'N':'Y')+'">Turn '+(st.settings.SAL_MAKER_CHECKER==='Y'?'off':'on')+'</button></div><div class="k">Nobody can ever approve their own salary, whatever this setting.</div></div>';
+  h+='<div class="card"><h2>Roles</h2><div class="tw"><table><tr><th>Code</th><th>Name</th><th>Permissions</th><th>Active</th><th></th></tr>'+st.roles.map(r=>'<tr><td>'+esc(r.code)+'</td><td>'+esc(r.name)+'</td><td style="font-size:11px">'+esc(r.permissions)+'</td><td>'+(r.active?'Yes':'No')+'</td><td><button class="btn g sm" data-a="redit" data-v="'+esc(r.code)+'">Edit</button></td></tr>').join('')+'</table></div>';
+  const r=S.roleEdit||{code:'',name:'',permissions:'',active:true},has=r.permissions.split(',');
+  h+='<h3>'+(S.roleEdit?'Edit role '+esc(r.code):'Add a role')+'</h3><div class="g2">'+fld('r_code','Role code',r.code,{ro:!!S.roleEdit})+fld('r_name','Role name',r.name)+'</div><div class="row" style="margin-top:6px">'
+   +st.permsCatalogue.map(p=>'<label style="display:inline-flex;gap:4px;align-items:center;margin:0 10px 0 0;color:var(--txt)"><input type="checkbox" class="rp" value="'+p+'"'+(has.indexOf(p)>=0?' checked':'')+'> '+p+'</label>').join('')+'</div>'
+   +'<div class="row" style="margin-top:8px"><button class="btn ok" data-a="rsave">Save role</button>'+(S.roleEdit?'<button class="btn g" data-a="rcancel">Cancel</button>':'')+'</div></div>';
+  h+='<div class="card"><h2>Users (HR, Accounts, Senior management)</h2><div class="k">Add as many as you need. Today one person can hold the combined HR and Accounts role.</div><div class="tw"><table><tr><th>User ID</th><th>Name</th><th>Role</th><th>Employee ID</th><th>Active</th><th></th></tr>'
+   +st.users.map(u=>'<tr><td>'+esc(u.userId)+'</td><td>'+esc(u.name)+'</td><td>'+esc(u.roleCode)+'</td><td>'+esc(u.empId)+'</td><td>'+(u.active?'Yes':'No')+'</td><td><button class="btn g sm" data-a="uedit" data-v="'+esc(u.userId)+'">Edit</button></td></tr>').join('')+'</table></div>';
+  const u=S.userEdit||{userId:'',name:'',roleCode:st.roles[0]?st.roles[0].code:'',empId:'',active:true};
+  h+='<h3>'+(S.userEdit?'Edit user '+esc(u.userId):'Add a user')+'</h3><div class="g2">'+fld('u_id','User ID',u.userId,{ro:!!S.userEdit,ph:'e.g. MEERA'})+fld('u_name','Name',u.name)
+   +'<div><label>Role</label><select id="u_role">'+st.roles.map(x=>'<option value="'+esc(x.code)+'"'+(x.code===u.roleCode?' selected':'')+'>'+esc(x.name)+'</option>').join('')+'</select></div>'
+   +fld('u_emp','Their employee ID (if they are also on payroll)',u.empId)+'<div><label>PIN (4-8 digits'+(S.userEdit?', leave empty to keep':'')+')</label><input id="u_pin" type="password" inputmode="numeric" autocomplete="new-password"></div>'
+   +'<div><label>Active</label><select id="u_active"><option'+(u.active?' selected':'')+'>Yes</option><option'+(!u.active?' selected':'')+'>No</option></select></div></div>'
+   +'<div class="row" style="margin-top:8px"><button class="btn ok" data-a="usave">Save user</button>'+(S.userEdit?'<button class="btn g" data-a="ucancel">Cancel</button>':'')+'</div></div>';
+  return h;
+}
+function vAud(){
+  return '<div class="card"><h2>Audit trail (latest 200)</h2><div class="tw"><table><tr><th>When</th><th>Action</th><th>By</th><th>Ref</th><th>Before</th><th>After</th></tr>'
+   +(S.audit||[]).map(a=>'<tr><td>'+esc(a.at.slice(0,24))+'</td><td>'+esc(a.action)+'</td><td>'+esc(a.actor)+'</td><td>'+esc(a.ref)+'</td><td style="font-size:11px">'+esc(a.before)+'</td><td style="font-size:11px">'+esc(a.after)+'</td></tr>').join('')+'</table></div></div>';
+}
+async function loadAudit(){const d=await call({action:'hrAuditList'},false);if(d){S.audit=d.audit;render();}}
+
+/* ───────── CSV ───────── */
+function csv(name,rows){const t=rows.map(r=>r.map(x=>'"'+String(x==null?'':x).replace(/"/g,'""')+'"').join(',')).join('\n');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/csv'}));a.download=name;document.body.appendChild(a);a.click();a.remove();}
+
+/* ───────── events ───────── */
+document.addEventListener('input',e=>{const t=e.target;
+  if(t.dataset.in==='q'){S.q=t.value;const pos=t.selectionStart;render();const q=document.getElementById('q');q.focus();q.setSelectionRange(pos,pos);return;}
+  if(t.dataset.le){const L=LE[t.dataset.le].lines[+t.dataset.i];L[t.dataset.f]=t.value;leTotals(t.dataset.le);}});
+document.addEventListener('change',e=>{const t=e.target;
+  if(t.dataset.ch==='fs'){S.fs=t.value;render();return;}
+  if(t.dataset.ch==='se'){loadSal(t.value);return;}
+  if(t.dataset.ch==='rvtpl'){const tp=(S.st.templates||[]).filter(x=>x.templateId===t.value)[0];if(tp){LE.rev.lines=tp.lines.map(l=>Object.assign({},l));leDraw('rev');}return;}
+  if(t.dataset.le){const L=LE[t.dataset.le].lines[+t.dataset.i];L[t.dataset.f]=t.value;
+    if(t.tagName==='INPUT'){leTotals(t.dataset.le);return;} // typing a number must never redraw the table
+    if(t.dataset.f==='comp'){Object.assign(L,leLine(t.value));}
+    if(t.dataset.f==='calc'&&t.value==='PERCENT'&&!L.base){const o=LE[t.dataset.le].lines.filter(x=>x.comp!==L.comp)[0];L.base=o?o.comp:'';}
+    leDraw(t.dataset.le);}});
+document.addEventListener('click',async e=>{const t=e.target.closest('[data-a]');if(!t)return;const a=t.dataset.a,v=t.dataset.v||'';
+  if(a==='tab'){S.tab=v;render();}
+  else if(a==='newemp'){S.newEmp=true;S.empSel=null;render();}
+  else if(a==='closeemp'){S.newEmp=false;S.empSel=null;render();}
+  else if(a==='emp')openEmp(v);
+  else if(a==='sync'){const d=await call({action:'hrSyncEmployees'});if(d)reload();}
+  else if(a==='saveemp'){const cur=S.newEmp?null:S.st.employees.filter(x=>x.empId===S.empSel)[0];const o=readEmp(S.newEmp,cur);const d=await call({action:'hrSaveEmployee',employee:o});if(d){const id=o.empId;S.newEmp=false;await reload();openEmp(id);}}
+  else if(a==='event'){const g=id=>document.getElementById(id).value.trim();const d=await call({action:'hrEmpEvent',empId:S.empSel,event:g('ev_t'),effectiveDate:g('ev_d'),newValue:g('ev_v'),note:g('ev_n')});if(d){const id=S.empSel;await reload();openEmp(id);}}
+  else if(a==='expemp'){csv('employees.csv',[['EmpID','Name','Designation','Department','Category','Status','Manager','DOJ','Mobile','City','State','Territory']].concat(S.st.employees.map(x=>[x.empId,x.name,x.designation,x.department,x.category,x.status,x.manager,x.doj,x.mobile,x.city,x.state,x.territory])));call({action:'hrExportLog',what:'employees',rows:S.st.employees.length},false);}
+  else if(a==='salopen'){S.tab='sal';loadSal(v);}
+  else if(a==='dec'){const p=v.split('|');const n=document.getElementById('dn_'+p[0]);const d=await call({action:'hrSalaryDecide',assignId:p[0],decision:p[1],note:n?n.value:''});if(d){await reload();if(S.salEmp)loadSal(S.salEmp);}}
+  else if(a==='salshow'){S.salShow=S.salShow===v?'':v;render();}
+  else if(a==='salsave'||a==='salsaveapp'){
+    const g=id=>document.getElementById(id).value.trim();const d=await call({action:'hrSaveSalary',empId:S.salEmp,effectiveFrom:g('rv_from'),templateId:g('rv_tpl'),reason:g('rv_reason'),lines:leSend('rev')},a==='salsave'?undefined:false);
+    if(d){if(a==='salsaveapp'){const x=await call({action:'hrSalaryDecide',assignId:d.assignId,decision:'approve',note:'Approved on entry'});if(!x){await reload();loadSal(S.salEmp);return;}}LE.rev={lines:[]};await reload();loadSal(S.salEmp);}}
+  else if(a==='expsal'){const today=new Date().toISOString().slice(0,10);const cur=(S.st.salary||[]).filter(s=>s.status==='APPROVED'&&s.from<=today&&(!s.to||s.to>=today));
+    csv('salary-register.csv',[['EmpID','Name','Designation','From','Monthly gross','Monthly CTC','Annual CTC','Expected take-home']].concat(cur.map(s=>{const e=S.st.employees.filter(x=>x.empId===s.empId)[0]||{};return [s.empId,e.name,e.designation,s.from,s.monthlyGross,s.monthlyCTC,s.annualCTC,s.takeHome];})));
+    call({action:'hrExportLog',what:'salary-register',rows:cur.length},false);}
+  else if(a==='ladd'){const sel=document.getElementById('ladd_'+v).value;if(LE[v].lines.some(l=>l.comp===sel)){msg('That component is already in the list',true);return;}LE[v].lines.push(leLine(sel));leDraw(v);}
+  else if(a==='lerm'){const p=v.split('|');LE[p[0]].lines.splice(+p[1],1);leDraw(p[0]);}
+  else if(a==='cedit'){S.compEdit=S.st.components.filter(c=>c.code===v)[0];render();}
+  else if(a==='ccancel'){S.compEdit=null;render();}
+  else if(a==='csave'){const g=id=>document.getElementById(id).value.trim();const cur=S.compEdit;const d=await call({action:'hrSaveComponent',component:{code:g('c_code'),name:g('c_name'),type:cur?cur.type:g('c_type'),calc:g('c_calc'),base:g('c_base'),source:g('c_source'),sort:g('c_sort'),active:g('c_active')==='Yes'}});if(d){S.compEdit=null;await reload();}}
+  else if(a==='tedit'){S.tplEdit=S.st.templates.filter(x=>x.templateId===v)[0];LE.tpl={lines:S.tplEdit.lines.map(l=>Object.assign({},l))};render();}
+  else if(a==='tcancel'){S.tplEdit=null;LE.tpl={lines:[]};render();}
+  else if(a==='tsave'){const g=id=>document.getElementById(id).value.trim();const d=await call({action:'hrSaveTemplate',template:{templateId:S.tplEdit?S.tplEdit.templateId:'',name:g('t_name'),appliesTo:g('t_for'),lines:leSend('tpl')}});if(d){S.tplEdit=null;LE.tpl={lines:[]};await reload();}}
+  else if(a==='ladd2'){const x=document.getElementById('ln_'+v).value.trim();const d=await call({action:'hrSaveList',kind:v,value:x});if(d)reload();}
+  else if(a==='mc'){const d=await call({action:'hrSetSetting',key:'SAL_MAKER_CHECKER',value:v});if(d)reload();}
+  else if(a==='redit'){S.roleEdit=S.st.roles.filter(r=>r.code===v)[0];render();}
+  else if(a==='rcancel'){S.roleEdit=null;render();}
+  else if(a==='rsave'){const g=id=>document.getElementById(id).value.trim();const p=[].slice.call(document.querySelectorAll('.rp:checked')).map(x=>x.value).join(',');const d=await call({action:'hrSaveRole',role:{code:g('r_code'),name:g('r_name'),permissions:p,active:true}});if(d){S.roleEdit=null;reload();}}
+  else if(a==='uedit'){S.userEdit=S.st.users.filter(u=>u.userId===v)[0];render();}
+  else if(a==='ucancel'){S.userEdit=null;render();}
+  else if(a==='usave'){const g=id=>document.getElementById(id).value.trim();const pn=document.getElementById('u_pin');const d=await call({action:'hrSaveUser',user:{userId:g('u_id'),name:g('u_name'),roleCode:g('u_role'),empId:g('u_emp'),pin:pn.value.trim(),active:g('u_active')==='Yes'}});pn.value='';if(d){S.userEdit=null;reload();}}
+});
+/* ───────── Attendance & Leave (phase 2) ───────── */
+const AS={sub:'month',cfg:null,month:new Date().toISOString().slice(0,7),emp:'',m:null,team:null,lv:null,flt:'PENDING',lpLines:[{code:'',mode:'YEARLY',qty:'',carry:'NONE',carryMax:''}],lpEdit:'',f:{mid:'',deep:false,self:false,dep:''}};
+const DAYCOL={P:'#166534',PC:'#15803d',HD:'#a16207',A:'#991b1b',L:'#1e40af',HL:'#1e40af',H:'#6b21a8',WO:'#374151',NA:'#1f2937',TODAY:'#a16207',FUT:'#111827'};
+const DAYTXT={P:'P',PC:'P*',HD:'½',A:'A',L:'L',HL:'½L',H:'H',WO:'off',NA:'–',TODAY:'?',FUT:''};
+const stChip=s=>'<span class="chip '+(s==='APPROVED'?'g':s==='REJECTED'||s==='CANCELLED'?'r':'y')+'">'+esc(s==='PENDING_MGR'?'WAITING FOR MANAGER':s==='PENDING_HR'?'WAITING FOR HR':s)+'</span>';
+const empOpts=sel=>'<option value="">Choose…</option>'+S.st.employees.filter(e=>e.status==='Active'||e.status==='Notice').map(e=>'<option value="'+esc(e.empId)+'"'+(sel===e.empId?' selected':'')+'>'+esc(e.name)+' · '+esc(e.empId)+'</option>').join('');
+function vAtt(){
+  const subs=[['month','📅 Month view'],['team','👥 Team'],['req','📝 Leave & corrections']];if(P('att.edit'))subs.push(['set','⚙ Setup']);
+  setTimeout(attLoad,0);
+  return '<div class="row">'+subs.map(s=>'<button class="btn '+(AS.sub===s[0]?'':'g')+' sm" data-x="asub" data-v="'+s[0]+'">'+s[1]+'</button>').join('')+'</div><div id="attBody"><div class="k">Loading…</div></div>';
+}
+async function attLoad(){
+  if(!AS.cfg){AS.cfg=await call({action:'hrAttConfig'},false);if(!AS.cfg)return;if(AS.cfg.nowMonth&&!AS.monthSet)AS.month=AS.cfg.nowMonth;}
+  if(AS.sub==='month')attMonthUi();else if(AS.sub==='team')attTeam();else if(AS.sub==='req')attReq();else attSetup();
+}
+function attBody(h){const e=document.getElementById('attBody');if(e)e.innerHTML=h;}
+/* month view */
+function attMonthUi(){
+  attBody('<div class="card"><div class="row"><select id="a_emp" style="max-width:280px">'+empOpts(AS.emp)+'</select><input id="a_month" type="month" value="'+esc(AS.month)+'" style="max-width:170px"><button class="btn" data-x="ashow">Show</button></div></div><div id="attM"></div>');
+  if(AS.emp)attMonthLoad();
+}
+async function attMonthLoad(){
+  const d=await call({action:'hrAttMonth',empId:AS.emp,month:AS.month},false);if(!d)return;AS.m=d;
+  const first=new Date(d.days[0].date+'T00:00:00Z').getUTCDay();let cells='';for(let i=0;i<first;i++)cells+='<div></div>';
+  d.days.forEach(x=>{cells+='<div title="'+esc(x.label+(x.first?' · first visit '+x.first:''))+'" style="background:'+(DAYCOL[x.code]||'#111')+';border-radius:8px;padding:6px 2px;text-align:center;min-height:46px"><div class="k" style="color:#cbd5e1">'+Number(x.date.slice(8))+'</div><div style="font-weight:900;font-size:13px">'+(DAYTXT[x.code]||'')+(x.late?' ⏰':'')+'</div></div>';});
+  const s=d.summary,card=(l,v)=>'<div class="card" style="margin:0;padding:8px 12px"><div class="k">'+l+'</div><div class="v">'+v+'</div></div>';
+  const bal=d.balances.rows.length?'<table><tr><th>Leave</th><th>Rule</th><th>Allowed</th><th>Used (incl. waiting)</th><th>Left</th></tr>'+d.balances.rows.map(r=>'<tr><td>'+esc(r.name)+(r.paid?'':' <span class="k">(unpaid)</span>')+'</td><td>'+esc(r.mode==='MONTHLY'?'per month':r.mode==='YEARLY'?'per year':'no limit')+'</td><td>'+(r.unlimited?'no limit':fmt(r.entitled))+'</td><td>'+fmt(r.used)+'</td><td><b>'+(r.unlimited?'—':fmt(r.available))+'</b></td></tr>').join('')+'</table>':'<div class="k">No leave policy applies.</div>';
+  const lv=d.leaves.filter(r=>r.from<=d.to&&r.to>=d.from),cr=d.corrections.filter(c=>c.date>=d.from&&c.date<=d.to);
+  document.getElementById('attM').innerHTML='<div class="card"><h2>'+esc(d.name)+' · '+esc(d.month)+'</h2><div class="k">Period '+esc(d.from)+' to '+esc(d.to)+(d.salaryDue?' · salary due '+esc(d.salaryDue):'')+'</div><div class="k">Policy: '+esc(d.policy.name)+' · '+(d.policy.source==='VISIT'?'present when a visit is logged':'marked by HR')+'. Legend: P present, P* present by approved correction, A absent, L leave, H holiday, off weekly off, ⏰ late, – not employed, ? today (no visit yet).</div>'
+   +'<div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:8px;max-width:560px">'+['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(x=>'<div class="k" style="text-align:center">'+x+'</div>').join('')+cells+'</div></div>'
+   +'<div class="g2" style="margin-bottom:12px">'+card('Present',fmt(s.present))+card('Paid leave',fmt(s.paidLeave))+card('Unpaid leave',fmt(s.unpaidLeave))+card('Absent',fmt(s.absent))+card('Holidays',s.holidays)+card('Weekly off',s.weeklyOff)+card('Late marks',s.lateMarks)+card('Loss of pay days',fmt(s.lopDays))+card('Payable days',fmt(s.payableDays))+'</div>'
+   +'<div class="card"><h3>Leave balance</h3>'+bal+'</div>'
+   +'<div class="card"><h3>Leave requests touching this month</h3>'+(lv.length?'<table><tr><th>ID</th><th>Type</th><th>From</th><th>To</th><th>Days</th><th>Status</th><th>Reason</th></tr>'+lv.map(r=>'<tr><td>'+esc(r.reqId)+'</td><td>'+esc(r.code)+'</td><td>'+esc(r.from)+'</td><td>'+esc(r.to)+'</td><td>'+r.days+(r.half?' (half)':'')+'</td><td>'+stChip(r.status)+'</td><td>'+esc(r.reason)+'</td></tr>').join('')+'</table>':'<div class="k">None.</div>')+'</div>'
+   +'<div class="card"><h3>Attendance corrections this month</h3>'+(cr.length?'<table><tr><th>ID</th><th>Date</th><th>Type</th><th>Status</th><th>Reason</th></tr>'+cr.map(c=>'<tr><td>'+esc(c.corrId)+'</td><td>'+esc(c.date)+'</td><td>'+esc(c.type)+'</td><td>'+stChip(c.status)+'</td><td>'+esc(c.reason)+'</td></tr>').join('')+'</table>':'<div class="k">None.</div>')+'</div>';
+}
+function attFilterHtml(){
+  const f=(AS.cfg&&AS.cfg.filters)||{managers:[],departments:[]},v=AS.f;
+  return '<div class="row" style="margin-top:8px;align-items:flex-end"><div><label>Team of</label><select id="f_mid"><option value="">Everyone</option>'+f.managers.map(m=>'<option value="'+esc(m.id)+'"'+(v.mid===m.id?' selected':'')+'>'+esc(m.name)+' ('+m.reports+')</option>').join('')+'</select></div>'
+   +'<div><label>Department</label><select id="f_dep"><option value="">All</option>'+f.departments.map(d=>'<option'+(v.dep===d?' selected':'')+'>'+esc(d)+'</option>').join('')+'</select></div>'
+   +'<label style="display:flex;gap:6px;align-items:center;margin:0 6px"><input id="f_deep" type="checkbox"'+(v.deep?' checked':'')+' style="width:auto;margin:0"> whole team below</label>'
+   +'<label style="display:flex;gap:6px;align-items:center;margin:0"><input id="f_self" type="checkbox"'+(v.self?' checked':'')+' style="width:auto;margin:0"> include the manager</label></div>';
+}
+function attFilterRead(){const g=id=>document.getElementById(id);if(g('f_mid'))AS.f={mid:g('f_mid').value,dep:g('f_dep').value,deep:g('f_deep').checked,self:g('f_self').checked};}
+function attFilterArgs(){const v=AS.f;return {managerId:v.mid,department:v.dep,deep:!!v.deep,includeSelf:!!v.self};}
+/* team */
+async function attTeam(){
+  attBody('<div class="card"><div class="row"><input id="a_month" type="month" value="'+esc(AS.month)+'" style="max-width:170px"><button class="btn" data-x="atshow">Show</button><button class="btn g" data-x="atcsv">Download CSV</button><button class="btn g" data-x="atxlsx">⬇ Download Excel</button></div>'+attFilterHtml()+'</div><div id="attT"><div class="k">Loading…</div></div>');
+  const d=await call(Object.assign({action:'hrAttSummary',month:AS.month},attFilterArgs()),false);if(!d)return;AS.team=d;
+  document.getElementById('attT').innerHTML='<div class="card tw"><table><tr><th>ID</th><th>Name</th><th>Policy</th><th>Present</th><th>Paid leave</th><th>Unpaid</th><th>Absent</th><th>Late</th><th>LOP days</th><th>Payable</th><th>Waiting</th></tr>'
+   +d.rows.map(r=>{const s=r.summary;return '<tr class="cl" data-x="aopen" data-v="'+esc(r.empId)+'"><td>'+esc(r.empId)+'</td><td>'+esc(r.name)+'</td><td>'+esc(r.policy)+'</td><td>'+fmt(s.present)+'</td><td>'+fmt(s.paidLeave)+'</td><td>'+fmt(s.unpaidLeave)+'</td><td>'+fmt(s.absent)+'</td><td>'+s.lateMarks+'</td><td>'+fmt(s.lopDays)+'</td><td><b>'+fmt(s.payableDays)+'</b></td><td>'+(r.pending?'<span class="chip y">'+r.pending+'</span>':'')+'</td></tr>';}).join('')+'</table><div class="k">Counts run up to today. Click a row for the month view.</div></div>';
+}
+/* leave & corrections */
+async function attReq(){
+  const cfg=AS.cfg,types=cfg.leaveTypes.filter(t=>t.active);
+  const canApply=P('leave.apply'),canAp=P('leave.approve');
+  let h='<div class="card"><div class="row"><select id="a_flt" style="max-width:220px">'+[['PENDING','Waiting for approval'],['APPROVED','Approved'],['REJECTED','Rejected'],['CANCELLED','Cancelled'],['','All']].map(o=>'<option value="'+o[0]+'"'+(AS.flt===o[0]?' selected':'')+'>'+o[1]+'</option>').join('')+'</select><button class="btn" data-x="arshow">Show</button></div></div><div id="attR"><div class="k">Loading…</div></div>';
+  if(canApply){
+    h+='<div class="card"><h3>New leave request</h3><div class="g2"><div><label>Employee</label><select id="n_emp">'+empOpts('')+'</select></div><div><label>Leave type</label><select id="n_code">'+types.map(t=>'<option value="'+esc(t.code)+'">'+esc(t.name)+(t.paid?'':' (unpaid)')+'</option>').join('')+'</select></div>'
+     +'<div><label>From</label><input id="n_from" type="date"></div><div><label>To</label><input id="n_to" type="date"></div><div><label>Half day</label><select id="n_half"><option value="">No</option><option value="Y">Yes (single date)</option></select></div><div><label>Reason</label><input id="n_reason"></div></div>'
+     +'<div class="row" style="margin-top:8px"><button class="btn ok" data-x="lvsave">Send for approval</button>'+(canAp?'<button class="btn" data-x="lvnow">Enter and approve now</button>':'')+'</div></div>'
+     +'<div class="card"><h3>Attendance correction (for days with no visit logged)</h3><div class="g2"><div><label>Employee</label><select id="c_emp">'+empOpts('')+'</select></div><div><label>Type</label><select id="c_type"><option value="PRESENT">Full day present</option><option value="HALF">Half day</option></select></div>'
+     +'<div><label>From</label><input id="c_from" type="date"></div><div><label>To (leave empty for one day)</label><input id="c_to" type="date"></div><div><label>Reason</label><input id="c_reason"></div></div>'
+     +'<div class="row" style="margin-top:8px"><button class="btn ok" data-x="crsave">Send for approval</button>'+(canAp?'<button class="btn" data-x="crnow">Record and approve now</button>':'')+'</div><div class="k">Only days that are absent can be corrected. When a range is given, weekly offs, holidays and days that already have a visit are skipped.</div></div>';
+  }
+  attBody(h);
+  const d=await call({action:'hrLeaveList',status:AS.flt},false);if(!d)return;AS.lv=d;
+  const acts=(kind,id,st)=>{let a='';if(canAp&&(st==='PENDING_MGR'||st==='PENDING_HR'))a+='<input id="rn_'+id+'" placeholder="Note (needed to reject)" style="max-width:160px"> <button class="btn ok sm" data-x="rdec" data-v="'+kind+'|'+id+'|approve">Approve</button> <button class="btn r sm" data-x="rdec" data-v="'+kind+'|'+id+'|reject">Reject</button> ';
+    if(canApply&&(st==='PENDING_MGR'||st==='PENDING_HR'||st==='APPROVED'))a+='<button class="btn g sm" data-x="rcan" data-v="'+kind+'|'+id+'">Cancel</button>';return a;};
+  document.getElementById('attR').innerHTML='<div class="card tw"><h3>Leave requests</h3>'+(d.leaves.length?'<table><tr><th>ID</th><th>Who</th><th>Type</th><th>Dates</th><th>Days</th><th>Status</th><th>Reason</th><th>Decided by</th><th></th></tr>'
+    +d.leaves.map(r=>'<tr><td>'+esc(r.reqId)+'</td><td>'+esc(r.name)+'</td><td>'+esc(r.code)+'</td><td>'+esc(r.from)+(r.to!==r.from?' → '+esc(r.to):'')+'</td><td>'+r.days+'</td><td>'+stChip(r.status)+'</td><td>'+esc(r.reason)+'</td><td class="k">'+esc([r.mgrBy&&('Mgr: '+r.mgrBy),r.hrBy&&('HR: '+r.hrBy)].filter(Boolean).join(' · '))+'</td><td>'+acts('LEAVE',r.reqId,r.status)+'</td></tr>').join('')+'</table>':'<div class="k">None.</div>')+'</div>'
+   +'<div class="card tw"><h3>Attendance corrections</h3>'+(d.corrections.length?'<table><tr><th>ID</th><th>Who</th><th>Date</th><th>Type</th><th>Status</th><th>Reason</th><th>Decided by</th><th></th></tr>'
+    +d.corrections.map(c=>'<tr><td>'+esc(c.corrId)+'</td><td>'+esc(c.name)+'</td><td>'+esc(c.date)+'</td><td>'+esc(c.type)+'</td><td>'+stChip(c.status)+'</td><td>'+esc(c.reason)+'</td><td class="k">'+esc([c.mgrBy&&('Mgr: '+c.mgrBy),c.hrBy&&('HR: '+c.hrBy)].filter(Boolean).join(' · '))+'</td><td>'+acts('CORR',c.corrId,c.status)+'</td></tr>').join('')+'</table>':'<div class="k">None.</div>')+'</div>';
+}
+/* setup */
+function attSetup(){
+  const c=AS.cfg,st=c.settings,sel=(id,opts,cur)=>'<select id="'+id+'">'+opts.map(o=>'<option value="'+esc(o[0])+'"'+(cur===o[0]?' selected':'')+'>'+esc(o[1])+'</option>').join('')+'</select>';
+  const chain=[['MANAGER_THEN_HR','Reporting manager, then HR'],['MANAGER_ONLY','Reporting manager only'],['HR_ONLY','HR only']];
+  const aPols=[...new Set(c.attPolicies.map(p=>p.policyId))].map(id=>c.attPolicies.filter(p=>p.policyId===id&&!p.to)[0]||c.attPolicies.filter(p=>p.policyId===id).pop());
+  const lPols=[...new Set(c.leavePolicies.map(p=>p.policyId))].map(id=>c.leavePolicies.filter(p=>p.policyId===id&&!p.to)[0]||c.leavePolicies.filter(p=>p.policyId===id).pop());
+  const tn=code=>{const t=c.leaveTypes.filter(x=>x.code===code)[0];return t?t.name:code;};
+  const lineTxt=l=>l.mode==='UNLIMITED'?tn(l.code)+': no limit':tn(l.code)+': '+l.qty+' '+(l.mode==='MONTHLY'?'per month':'per year')+(l.carry==='NEXT_YEAR'?' (carry up to '+(l.carryMax||0)+')':l.carry==='WITHIN_YEAR'?' (carries within the year)':' (no carry-forward)');
+  let h='<div class="card"><h3>Approval rules</h3><div class="g2"><div><label>Leave approval</label>'+sel('s_lv',chain,st.LEAVE_APPROVAL)+'</div><div><label>Attendance correction approval</label>'+sel('s_cr',chain,st.CORR_APPROVAL)+'</div>'
+   +'<div><label>Corrections allowed up to (days back)</label><input id="s_back" value="'+esc(st.CORR_MAX_DAYS_BACK)+'"></div><div><label>Default attendance policy</label>'+sel('s_da',aPols.map(p=>[p.policyId,p.policyId+' — '+p.name]),st.DEFAULT_ATT_POLICY)+'</div>'
+   +'<div><label>Default leave policy</label>'+sel('s_dl',lPols.map(p=>[p.policyId,p.policyId+' — '+p.name]),st.DEFAULT_LEAVE_POLICY)+'</div></div><div class="row" style="margin-top:8px"><button class="btn ok" data-x="sset">Save approval rules</button></div></div>';
+  h+='<div class="card"><h3>Holidays</h3><div class="row"><input id="h_date" type="date" style="max-width:170px"><input id="h_name" placeholder="Holiday name" style="max-width:260px"><button class="btn" data-x="hadd">Add holiday</button></div>'
+   +(c.holidays.filter(x=>x.active).length?'<table><tr><th>Date</th><th>Name</th><th></th></tr>'+c.holidays.filter(x=>x.active).map(x=>'<tr><td>'+esc(x.date)+'</td><td>'+esc(x.name)+'</td><td><button class="btn g sm" data-x="hdel" data-v="'+esc(x.date)+'">Remove</button></td></tr>').join('')+'</table>':'<div class="k">No holidays entered yet. Weekly offs come from the attendance policy.</div>')+'</div>';
+  h+='<div class="card tw"><h3>Attendance policies</h3><table><tr><th>ID</th><th>Name</th><th>Source</th><th>Weekly off</th><th>Half day</th><th>Late after</th><th>Valid from</th><th>Version</th></tr>'
+   +aPols.map(p=>'<tr class="cl" data-x="apedit" data-v="'+esc(p.policyId)+'"><td>'+esc(p.policyId)+'</td><td>'+esc(p.name)+'</td><td>'+(p.source==='VISIT'?'Visit log':'Marked by HR')+'</td><td>'+esc(p.weeklyOff)+'</td><td>'+(p.halfDay?'Yes':'No')+'</td><td>'+esc(p.lateCutoff||'—')+'</td><td>'+esc(p.from)+'</td><td>'+p.version+'</td></tr>').join('')+'</table>'
+   +'<h3>Add or change an attendance policy</h3><div class="k">Saving creates a new version from the date you choose; the old version stays for past months. Weekly off: 0 = Sunday, 6 = Saturday; "0,6" = both; "0;6:2,4" = Sunday and every 2nd and 4th Saturday.</div>'
+   +'<div class="g2"><div><label>Policy ID</label><input id="p_id" placeholder="e.g. ATT_DEFAULT"></div><div><label>Name</label><input id="p_name"></div><div><label>Attendance comes from</label>'+sel('p_src',[['VISIT','Visit log (first visit = present)'],['MANUAL','Marked by HR']],'VISIT')+'</div><div><label>Weekly off</label><input id="p_wo" value="0"></div>'
+   +'<div><label>Half days allowed</label>'+sel('p_half',[['N','No'],['Y','Yes']],'N')+'</div><div><label>Late after (HH:MM, optional)</label><input id="p_late" placeholder="09:30"></div><div><label>Late marks that cost a half day (0 = none)</label><input id="p_lm" value="0"></div><div><label>Applies from</label><input id="p_from" type="date"></div></div>'
+   +'<div class="row" style="margin-top:8px"><button class="btn ok" data-x="apsave">Save policy version</button></div></div>';
+  h+='<div class="card tw"><h3>Leave types</h3><table><tr><th>Code</th><th>Name</th><th>Paid</th><th>Half day</th><th>Active</th></tr>'+c.leaveTypes.map(t=>'<tr class="cl" data-x="ltedit" data-v="'+esc(t.code)+'"><td>'+esc(t.code)+'</td><td>'+esc(t.name)+'</td><td>'+(t.paid?'Yes':'No')+'</td><td>'+(t.halfDay?'Yes':'No')+'</td><td>'+(t.active?'Yes':'No')+'</td></tr>').join('')+'</table>'
+   +'<div class="g2" style="margin-top:8px"><div><label>Code</label><input id="t_code" placeholder="e.g. CL"></div><div><label>Name</label><input id="t_name"></div><div><label>Paid</label>'+sel('t_paid',[['Y','Yes'],['N','No - unpaid']],'Y')+'</div><div><label>Can be taken as half day</label>'+sel('t_half',[['N','No'],['Y','Yes']],'N')+'</div><div><label>Active</label>'+sel('t_act',[['Yes','Yes'],['No','No - switch off']],'Yes')+'</div></div>'
+   +'<div class="row" style="margin-top:8px"><button class="btn ok" data-x="ltsave">Save leave type</button></div></div>';
+  const lt=c.leaveTypes.filter(t=>t.active).map(t=>[t.code,t.name]);
+  h+='<div class="card tw"><h3>Leave policies</h3><table><tr><th>ID</th><th>Name</th><th>Rules</th><th>Valid from</th><th>Version</th></tr>'+lPols.map(p=>'<tr class="cl" data-x="lpedit" data-v="'+esc(p.policyId)+'"><td>'+esc(p.policyId)+'</td><td>'+esc(p.name)+'</td><td>'+esc(p.lines.map(lineTxt).join(' · '))+'</td><td>'+esc(p.from)+'</td><td>'+p.version+'</td></tr>').join('')+'</table>'
+   +'<h3>Add or change a leave policy</h3><div class="k">Click a row above to load it. Saving creates a new version from the date you choose.</div><div class="g2"><div><label>Policy ID</label><input id="lp_id" value="'+esc(AS.lpEdit)+'"></div><div><label>Name</label><input id="lp_name" value="'+esc(AS.lpName||'')+'"></div><div><label>Applies from</label><input id="lp_from" type="date"></div></div>'
+   +'<table style="margin-top:8px"><tr><th>Leave type</th><th>How given</th><th>Days</th><th>Unused days</th><th>Carry up to</th><th></th></tr>'+AS.lpLines.map((l,i)=>'<tr><td>'+sel('lpc'+i,[['','Choose…']].concat(lt),l.code)+'</td><td>'+sel('lpm'+i,[['MONTHLY','Per month'],['YEARLY','Per year'],['UNLIMITED','No limit']],l.mode)+'</td><td><input id="lpq'+i+'" value="'+esc(l.qty)+'" style="max-width:80px"></td><td>'+sel('lpy'+i,[['NONE','Lapse'],['WITHIN_YEAR','Carry within the year (monthly leave)'],['NEXT_YEAR','Carry to next year (yearly leave)']],l.carry)+'</td><td><input id="lpx'+i+'" value="'+esc(l.carryMax)+'" style="max-width:80px"></td><td><button class="btn g sm" data-x="lprm" data-v="'+i+'">✕</button></td></tr>').join('')+'</table>'
+   +'<div class="row" style="margin-top:8px"><button class="btn g sm" data-x="lpadd">+ Add a line</button><button class="btn ok" data-x="lpsave">Save policy version</button></div></div>';
+  h+='<div class="card"><h3>Assign policies to employees</h3><div class="row"><select id="as_kind"><option value="ATT">Attendance policy</option><option value="LEAVE">Leave policy</option></select><select id="as_pol">'+aPols.map(p=>'<option value="'+esc(p.policyId)+'">Attendance: '+esc(p.policyId)+'</option>').join('')+lPols.map(p=>'<option value="'+esc(p.policyId)+'">Leave: '+esc(p.policyId)+'</option>').join('')+'</select></div>'
+   +'<div class="tw"><table><tr><th></th><th>Employee</th><th>Attendance policy</th><th>Leave policy</th></tr>'+S.st.employees.filter(e=>e.status==='Active'||e.status==='Notice').map(e=>'<tr><td><input type="checkbox" class="as_e" value="'+esc(e.empId)+'"></td><td>'+esc(e.name)+' · '+esc(e.empId)+'</td><td>'+esc(e.attPolicy||'(default '+st.DEFAULT_ATT_POLICY+')')+'</td><td>'+esc(e.leavePolicy||'(default '+st.DEFAULT_LEAVE_POLICY+')')+'</td></tr>').join('')+'</table></div>'
+   +'<div class="row" style="margin-top:8px"><button class="btn ok" data-x="assign">Assign to the ticked employees</button></div></div>';
+  attBody(h);
+}
+const gv=id=>{const e=document.getElementById(id);return e?String(e.value).trim():'';};
+function lpRead(){AS.lpLines=AS.lpLines.map((l,i)=>({code:gv('lpc'+i),mode:gv('lpm'+i),qty:gv('lpq'+i),carry:gv('lpy'+i),carryMax:gv('lpx'+i)}));}
+function datesBetween(a,b){const o=[];if(!a)return o;b=b||a;for(let d=new Date(a+'T00:00:00Z');d<=new Date(b+'T00:00:00Z')&&o.length<70;d.setUTCDate(d.getUTCDate()+1))o.push(d.toISOString().slice(0,10));return o;}
+document.addEventListener('click',async e=>{const t=e.target.closest('[data-x]');if(!t)return;const x=t.dataset.x,v=t.dataset.v||'';
+  const reload2=async()=>{AS.cfg=null;await attLoad();};
+  if(x==='asub'){AS.sub=v;render();}
+  else if(x==='ashow'){AS.emp=gv('a_emp');AS.month=gv('a_month')||AS.month;AS.monthSet=true;if(!AS.emp){msg('Choose an employee',true);return;}attMonthLoad();}
+  else if(x==='aopen'){AS.emp=v;AS.sub='month';render();}
+  else if(x==='atshow'){AS.month=gv('a_month')||AS.month;AS.monthSet=true;attFilterRead();attTeam();}
+  else if(x==='atcsv'&&AS.team){csv('attendance-'+AS.team.month+((AS.team.filter&&AS.team.filter.managerId)?'-team-'+AS.team.filter.managerId:'')+'.csv',[['EmpID','Name','Policy','Present','Paid leave','Unpaid leave','Absent','Holidays','Weekly off','Late marks','LOP days','Payable days']].concat(AS.team.rows.map(r=>{const s=r.summary;return [r.empId,r.name,r.policy,s.present,s.paidLeave,s.unpaidLeave,s.absent,s.holidays,s.weeklyOff,s.lateMarks,s.lopDays,s.payableDays];})));call({action:'hrExportLog',what:'attendance-'+AS.team.month,rows:AS.team.rows.length},false);}
+  else if(x==='atxlsx'){const mo=gv('a_month')||AS.month;attFilterRead();msg('Preparing the Excel file…');const d=await call(Object.assign({action:'hrAttExport',month:mo},attFilterArgs()),false);if(!d)return;const tag=(AS.f.mid?'-team-'+AS.f.mid+(AS.f.deep?'-all':''):'')+(AS.f.dep?'-'+AS.f.dep.replace(/[^A-Za-z0-9]+/g,'_'):'');
+    const dn=d.dates.map(x=>x.slice(8)),LBL={P:'P',PC:'P*',A:'A',L:'L',HL:'½L',H:'H',WO:'off',HD:'½P',TODAY:'?',FUT:'',NA:'-'},ST={P:'ok',PC:'ok',HD:'ok',A:'bad',L:'leave',HL:'leave',H:'hol',WO:'off',TODAY:'warn'};
+    const sum=[['EmpID','Name','Designation','Department','Reports to','Policy','Present','Paid leave','Unpaid leave','Absent','Holidays','Weekly off','Late marks','Late deduction','Loss of pay days','Payable days']].concat(d.rows.map(r=>{const s=r.summary;return [r.empId,r.name,r.designation,r.department,r.manager,r.policy,s.present,s.paidLeave,s.unpaidLeave,s.absent,s.holidays,s.weeklyOff,s.lateMarks,s.lateDeduction,s.lopDays,s.payableDays];}));
+    const grid=[['EmpID','Name'].concat(dn,['Present','Leave','Absent','Payable'])].concat(d.rows.map(r=>[r.empId,r.name].concat(r.codes.map(c=>LBL[c]===undefined?c:LBL[c]),[r.summary.present,r.summary.paidLeave+r.summary.unpaidLeave,r.summary.absent,r.summary.payableDays])));
+    const first=[['EmpID','Name'].concat(dn)].concat(d.rows.map(r=>[r.empId,r.name].concat(r.firstVisit)));
+    const lv=[['Request','EmpID','Name','Leave type','From','To','Days','Half day','Reason','Status','Manager','HR']].concat(d.leaves.map(r=>[r.reqId,r.empId,r.name,r.code,r.from,r.to,r.days,r.half?'Yes':'No',r.reason,r.status,r.mgrBy,r.hrBy]));
+    const co=[['Request','EmpID','Name','Date','Type','Reason','Status','Manager','HR']].concat(d.corrections.map(r=>[r.corrId,r.empId,r.name,r.date,r.type,r.reason,r.status,r.mgrBy,r.hrBy]));
+    const ho=[['Date','Holiday']].concat(d.holidays.map(h=>[h.date,h.name]));
+    const code=(r,c)=>d.rows[r-1]?d.rows[r-1].codes[c-2]:'';
+    XlsxMini.downloadXlsx('attendance-'+d.month+tag+'.xlsx',[
+      {name:'Summary '+d.month,rows:sum,widths:[10,22,20,14,20,12,9,10,11,9,10,11,10,14,15,13],freeze:{cols:2,rows:1}},
+      {name:'Daily grid',rows:grid,widths:[10,22].concat(dn.map(()=>4.5),[9,8,8,9]),freeze:{cols:2,rows:1},styleFor:(v,r,c)=>(c>=2&&c<2+dn.length)?(ST[code(r,c)]||''):''},
+      {name:'First visit time',rows:first,widths:[10,22].concat(dn.map(()=>7)),freeze:{cols:2,rows:1}},
+      {name:'Leave requests',rows:lv,widths:[10,10,20,10,12,12,6,9,30,14,26,14]},
+      {name:'Corrections',rows:co,widths:[10,10,20,12,9,30,14,26,14]},
+      {name:'Holidays',rows:ho,widths:[12,30]}]);
+    msg('Downloaded attendance-'+d.month+tag+'.xlsx ('+d.rows.length+' people)');}
+  else if(x==='arshow'){AS.flt=gv('a_flt');attReq();}
+  else if(x==='lvsave'||x==='lvnow'){const d=await call({action:'hrLeaveSave',empId:gv('n_emp'),code:gv('n_code'),from:gv('n_from'),to:gv('n_to')||gv('n_from'),half:gv('n_half')==='Y',reason:gv('n_reason'),approveNow:x==='lvnow'});if(d)attReq();}
+  else if(x==='crsave'||x==='crnow'){const dates=datesBetween(gv('c_from'),gv('c_to'));if(!dates.length){msg('Choose the date',true);return;}const d=await call({action:'hrCorrSave',empId:gv('c_emp'),type:gv('c_type'),dates:dates,skipOthers:dates.length>1,reason:gv('c_reason'),approveNow:x==='crnow'});if(d)attReq();}
+  else if(x==='rdec'){const p=v.split('|');const d=await call({action:'hrLeaveDecide',kind:p[0],id:p[1],decision:p[2],note:gv('rn_'+p[1])});if(d)attReq();}
+  else if(x==='rcan'){const p=v.split('|');const note=gv('rn_'+p[1])||'Cancelled from HR console';const d=await call({action:'hrLeaveCancel',kind:p[0],id:p[1],note:note});if(d)attReq();}
+  else if(x==='sset'){let ok=true;for(const k of [['LEAVE_APPROVAL','s_lv'],['CORR_APPROVAL','s_cr'],['CORR_MAX_DAYS_BACK','s_back'],['DEFAULT_ATT_POLICY','s_da'],['DEFAULT_LEAVE_POLICY','s_dl']]){const d=await call({action:'hrAttSetting',key:k[0],value:gv(k[1])},false);if(!d){ok=false;break;}}if(ok){msg('Approval rules saved');await reload2();}}
+  else if(x==='hadd'){const d=await call({action:'hrSaveHoliday',date:gv('h_date'),name:gv('h_name')});if(d)await reload2();}
+  else if(x==='hdel'){const d=await call({action:'hrSaveHoliday',date:v,active:false});if(d)await reload2();}
+  else if(x==='apedit'){const p=AS.cfg.attPolicies.filter(q=>q.policyId===v&&!q.to)[0];if(p){const s=(id,val)=>{document.getElementById(id).value=val;};s('p_id',p.policyId);s('p_name',p.name);s('p_src',p.source);s('p_wo',p.weeklyOff);s('p_half',p.halfDay?'Y':'N');s('p_late',p.lateCutoff);s('p_lm',p.lateMarksPerHalf);document.getElementById('p_id').scrollIntoView({behavior:'smooth'});}}
+  else if(x==='apsave'){const d=await call({action:'hrSaveAttPolicy',policyId:gv('p_id'),name:gv('p_name'),source:gv('p_src'),weeklyOff:gv('p_wo'),halfDay:gv('p_half')==='Y',lateCutoff:gv('p_late'),lateMarksPerHalf:gv('p_lm'),effectiveFrom:gv('p_from')||undefined});if(d)await reload2();}
+  else if(x==='ltedit'){const tp=AS.cfg.leaveTypes.filter(q=>q.code===v)[0];if(tp){const s=(id,val)=>{document.getElementById(id).value=val;};s('t_code',tp.code);s('t_name',tp.name);s('t_paid',tp.paid?'Y':'N');s('t_half',tp.halfDay?'Y':'N');s('t_act',tp.active?'Yes':'No');}}
+  else if(x==='ltsave'){const d=await call({action:'hrSaveLeaveType',code:gv('t_code'),name:gv('t_name'),paid:gv('t_paid'),halfDay:gv('t_half'),active:gv('t_act')});if(d)await reload2();}
+  else if(x==='lpedit'){const p=AS.cfg.leavePolicies.filter(q=>q.policyId===v&&!q.to)[0];if(p){AS.lpEdit=p.policyId;AS.lpName=p.name;AS.lpLines=p.lines.map(l=>({code:l.code,mode:l.mode,qty:l.qty===undefined?'':l.qty,carry:l.carry||'NONE',carryMax:l.carryMax||''}));attSetup();document.getElementById('lp_id').scrollIntoView({behavior:'smooth'});}}
+  else if(x==='lpadd'){lpRead();AS.lpEdit=gv('lp_id');AS.lpName=gv('lp_name');AS.lpLines.push({code:'',mode:'YEARLY',qty:'',carry:'NONE',carryMax:''});attSetup();}
+  else if(x==='lprm'){lpRead();AS.lpEdit=gv('lp_id');AS.lpName=gv('lp_name');AS.lpLines.splice(+v,1);if(!AS.lpLines.length)AS.lpLines.push({code:'',mode:'YEARLY',qty:'',carry:'NONE',carryMax:''});attSetup();}
+  else if(x==='lpsave'){lpRead();const lines=AS.lpLines.filter(l=>l.code).map(l=>l.mode==='UNLIMITED'?{code:l.code,mode:l.mode}:{code:l.code,mode:l.mode,qty:Number(l.qty),carry:l.carry,carryMax:Number(l.carryMax)||0});const d=await call({action:'hrSaveLeavePolicy',policyId:gv('lp_id'),name:gv('lp_name'),effectiveFrom:gv('lp_from')||undefined,lines:lines});if(d)await reload2();}
+  else if(x==='assign'){const ids=[].slice.call(document.querySelectorAll('.as_e:checked')).map(c=>c.value);const kind=gv('as_kind');const d=await call({action:'hrAssignPolicy',kind:kind,policyId:gv('as_pol'),empIds:ids});if(d){await reload();AS.cfg=null;AS.sub='set';render();}}
+});
+
+async function checkVersion(){try{const r=await fetch(SCRIPT_URL+'?action=version&t='+Date.now());const d=await r.json();let b=document.getElementById('ver');
+  if(d&&d.version&&d.version!==EXPECTED_APP_VERSION){if(!b){b=document.createElement('div');b.id='ver';document.body.insertBefore(b,document.body.firstChild.nextSibling);}
+    b.innerHTML='⚠️ Software update pending — this page expects <b>'+EXPECTED_APP_VERSION+'</b> but the server is <b>'+esc(d.version)+'</b>. You can keep working; tell your admin.';}else if(b)b.remove();}catch(e){}}
+</script>
+<script src="payslip-render.js"></script>
+<script src="payroll-ui.js"></script>
+<script src="expense-ui.js"></script>
+</body>
+</html>

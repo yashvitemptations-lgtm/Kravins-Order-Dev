@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#050a14">
+<title>My Attendance &amp; Leave · Kravins</title>
+<style>
+:root{--bg:#050a14;--s1:#0a1222;--s2:#0f1a2e;--s3:#152238;--bdr:#1e3152;--acc:#3b82f6;--grn:#22c55e;--ylw:#eab308;--red:#ef4444;--txt:#f1f5f9;--mut:#7c8aa5;--f:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{font-family:var(--f);background:var(--bg);color:var(--txt);min-height:100vh;padding:0 0 40px}
+.wrap{max-width:560px;margin:0 auto;padding:0 14px}
+.dev{background:#b91c1c;color:#fff;text-align:center;font:800 11px var(--f);padding:4px;letter-spacing:.5px}
+.hdr{padding:14px 0 10px;display:flex;align-items:center;gap:10px;justify-content:space-between}
+.hdr h1{font-size:18px;font-weight:800}.hdr .sub{font-size:11px;color:var(--mut)}
+.card{background:var(--s2);border:1px solid var(--bdr);border-radius:14px;padding:12px 14px;margin-bottom:10px}
+.k{font-size:11px;color:var(--mut)}.v{font-size:20px;font-weight:900;margin-top:2px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}
+.grid .card{margin:0;padding:9px 10px}
+input,select,textarea,button{font:inherit}
+input,select,textarea{width:100%;background:var(--s3);border:1px solid var(--bdr);color:var(--txt);border-radius:10px;padding:10px 11px;font-size:15px;margin-bottom:8px}
+label{display:block;font-size:11px;color:var(--mut);margin:2px 0 3px}
+.btn{background:var(--acc);color:#fff;border:0;border-radius:10px;padding:11px 16px;font-weight:800;font-size:14px;cursor:pointer;width:100%}
+.btn.sm{width:auto;padding:6px 11px;font-size:12px}.btn.g{background:var(--s3);color:var(--txt)}
+.err{color:#fca5a5;font-size:13px;margin:6px 0}.ok{color:#86efac;font-size:13px;margin:6px 0}
+h3{font-size:13px;margin:10px 0 8px;color:#cbd5e1}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.cal .h{font-size:10px;color:var(--mut);text-align:center}
+.d{border-radius:8px;padding:5px 0;text-align:center;font-size:10px;min-height:42px;border:1px solid transparent}
+.d b{display:block;font-size:12px;margin-top:1px}.d.click{cursor:pointer;outline:1px dashed #fca5a5}
+.P,.PC{background:#14532d}.A{background:#7f1d1d}.L,.HL{background:#1e40af}.H{background:#581c87}.WO{background:#334155}.HD{background:#166534}.TODAY{background:#92400e}.FUT,.NA{background:#0b1322;color:var(--mut)}
+table{width:100%;border-collapse:collapse;font-size:12.5px}th{color:var(--mut);font-weight:600;text-align:left;padding:5px 4px;border-bottom:1px solid var(--bdr)}td{padding:6px 4px;border-bottom:1px solid var(--bdr)}td.n,th.n{text-align:right}
+.chip{display:inline-block;white-space:nowrap;align-self:flex-start;font-size:10px;font-weight:800;padding:2px 8px;border-radius:8px;border:1px solid var(--bdr)}
+#ver{background:#92400e;color:#fff;text-align:center;font:700 12px var(--f);padding:6px 10px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+</style>
+<script src="ui-extras.js"></script>
+</head>
+<body>
+<div class="dev">LOAD-TEST VERSION — test data only — not the live app</div>
+<div class="wrap">
+<div id="login" style="padding-top:40px;max-width:360px;margin:0 auto">
+  <h1 style="font-size:20px;margin-bottom:4px">My Attendance &amp; Leave</h1>
+  <div class="k" style="margin-bottom:16px">Log in with your own ID and PIN (the same ones you use for your own console).</div>
+  <input id="lid" placeholder="Your ID (e.g. SMABD1 or E003)" autocapitalize="characters" autocomplete="off">
+  <input id="lpin" type="password" inputmode="numeric" placeholder="PIN" autocomplete="off">
+  <button class="btn" id="go">Log in</button>
+  <div id="lerr" class="err"></div>
+</div>
+<div id="app" style="display:none">
+  <div class="hdr"><div><h1 id="who">…</h1><div class="sub" id="sub"></div></div><button class="btn sm g" id="out">Log out</button></div>
+  <div style="display:flex;gap:8px;align-items:center;margin-bottom:10px"><div class="k">Month</div><input id="per" type="month" style="width:auto;margin:0;padding:7px 10px"><div class="k" id="asof" style="margin-left:auto"></div></div>
+  <div id="msg" class="k" style="margin-bottom:8px"></div>
+  <div id="body"></div>
+</div>
+</div>
+<script>
+const SCRIPT_URL='https://script.google.com/macros/s/AKfycbyjzuGyaRxJERil_9v3IlyytgYp1aoatMJiA-JMpFE1G3mCEcLxm1EHkiOTzUdej0v4/exec';
+const EXPECTED_APP_VERSION='2026.12.30-dev19';
+let ID='',PIN='',busy=false,M=null,form={};
+const $=i=>document.getElementById(i);
+const esc=x=>String(x==null?'':x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const STX={PENDING_MGR:['Waiting: manager','#eab308'],PENDING_HR:['Waiting: HR','#eab308'],APPROVED:['Approved','#22c55e'],REJECTED:['Rejected','#ef4444'],CANCELLED:['Cancelled','#7c8aa5']};
+const LB={P:'P',PC:'P*',A:'A',L:'L',HL:'½L',H:'H',WO:'off',HD:'½P',TODAY:'?',FUT:'',NA:''};
+async function post(b){const r=await fetch(SCRIPT_URL,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(b)});return r.json();}
+function say(t,cls){const m=$('msg');m.className=cls||'k';m.textContent=t||'';}
+async function login(){
+  const id=$('lid').value.trim().toUpperCase(),pin=$('lpin').value.trim(),e=$('lerr');e.textContent='';
+  if(!id||!pin){e.textContent='Enter your ID and PIN';return;}
+  e.textContent='Checking…';
+  try{const d=await post({action:'selfLogin',empId:id,pin});
+    if(!d.ok){e.textContent=d.error||'Could not log in';return;}
+    ID=id;PIN=pin;$('lpin').value='';e.textContent='';$('login').style.display='none';$('app').style.display='block';
+    $('who').textContent=d.name;$('sub').textContent=d.empId;
+    $('per').value='';load();
+  }catch(x){e.textContent='No connection - please try again';}
+}
+function logout(){ID='';PIN='';M=null;$('app').style.display='none';$('login').style.display='block';$('body').innerHTML='';}
+async function load(keepMsg){
+  if(busy)return;busy=true;if(!keepMsg)say('Loading… (this can take a few seconds)');
+  try{const d=await post({action:'selfAttMonth',empId:ID,pin:PIN,month:$('per').value});
+    if(!d.ok){say('⚠️ '+(d.error||'Could not load'),'err');busy=false;return;}
+    M=d;$('per').value=d.month;if(!keepMsg)say('');$('asof').textContent='Updated '+new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'});render();
+  }catch(x){say('⚠️ No connection - change the month to retry','err');}
+  busy=false;
+}
+function render(){
+  const s=M.summary,first=new Date(M.days[0].date+'T00:00:00Z').getUTCDay();
+  let h=`<div class="grid"><div class="card"><div class="k">Present</div><div class="v">${s.present}</div></div><div class="card"><div class="k">Leave (paid)</div><div class="v">${s.paidLeave}</div></div><div class="card"><div class="k">Absent</div><div class="v">${s.absent}</div></div></div>`;
+  h+=`<div class="k" style="margin-bottom:6px">${esc(M.policy.name)} — a day counts as present when you log a visit. Tap a red <b>A</b> day to ask for a correction.</div><div class="cal">`;
+  ['S','M','T','W','T','F','S'].forEach(x=>h+=`<div class="h">${x}</div>`);
+  for(let i=0;i<first;i++)h+='<div></div>';
+  M.days.forEach(d=>{const n=Number(d.date.slice(8));h+=`<div class="d ${d.code}${d.code==='A'?' click':''}" ${d.code==='A'?`data-x="corr" data-v="${d.date}"`:''} title="${esc(d.label)}">${n}<b>${LB[d.code]===undefined?d.code:LB[d.code]}${d.late?'⏰':''}</b></div>`;});
+  h+='</div>';
+  h+=`<h3>Leave balance</h3><div class="card" style="padding:6px 10px"><table><tr><th>Leave</th><th class="n">Allowed</th><th class="n">Used</th><th class="n">Left</th></tr>`
+    +M.balances.rows.map(r=>`<tr><td>${esc(r.name)}${r.paid===false?' <span class="k">(unpaid)</span>':''}</td><td class="n">${r.unlimited?'no limit':esc(r.entitled)}</td><td class="n">${esc(r.used)}</td><td class="n"><b>${r.unlimited?'—':esc(r.available)}</b></td></tr>`).join('')+'</table></div>';
+  h+=M.balances.rows.length?'':`<div class="card k">No leave policy applies to you yet - please ask HR.</div>`;
+  if(M.balances.rows.length)h+=`<h3>Ask for leave</h3><div class="card"><label>Leave type</label><select id="f_code">${M.balances.rows.map(r=>`<option value="${esc(r.code)}">${esc(r.name)}</option>`).join('')}</select>
+    <div class="row2"><div><label>From</label><input id="f_from" type="date"></div><div><label>To</label><input id="f_to" type="date"></div></div>
+    ${M.policy.halfDay?'<label style="display:flex;gap:8px;align-items:center;margin-bottom:8px"><input id="f_half" type="checkbox" style="width:auto;margin:0"> Half day</label>':''}
+    <label>Reason</label><input id="f_reason" placeholder="Why do you need leave?"><button class="btn" data-x="leave">Send request</button></div>`;
+  if(form.corr){h+=`<h3>Correction for ${esc(form.corr)}</h3><div class="card"><div class="k" style="margin-bottom:6px">Use this if you worked that day but no visit was logged.</div><label>Reason</label><input id="c_reason" placeholder="For example: phone was off, visited without logging"><div class="row2"><button class="btn" data-x="corrsend">Send correction</button><button class="btn g" data-x="corrno">Close</button></div></div>`;}
+  const L=M.leaves.slice().reverse(),C=M.corrections.slice().reverse();
+  h+=`<h3>My requests</h3><div class="card" style="padding:6px 10px">`;
+  const row=(kind,id,txt,st,by)=>{const sx=STX[st]||[st,'#7c8aa5'],can=['PENDING_MGR','PENDING_HR','APPROVED'].includes(st);
+    return `<div style="padding:8px 0;border-bottom:1px solid var(--bdr)"><div style="display:flex;justify-content:space-between;gap:8px"><div>${txt}</div><span class="chip" style="color:${sx[1]};border-color:${sx[1]}">${esc(sx[0])}</span></div>${by?`<div class="k">${by}</div>`:''}
+      ${can?`<div style="margin-top:6px"><button class="btn sm g" data-x="cancelask" data-v="${kind}|${esc(id)}">Cancel</button></div>`:''}
+      ${form.cancel===kind+'|'+id?`<div style="margin-top:6px"><input id="x_note" placeholder="${st==='APPROVED'?'Reason (needed to cancel an approved one)':'Reason (optional)'}"><button class="btn sm" data-x="cancelgo" data-v="${kind}|${esc(id)}">Confirm cancel</button></div>`:''}</div>`;};
+  const out=[];
+  L.forEach(r=>out.push(row('LEAVE',r.reqId,`<b>${esc(r.code)}</b> ${esc(r.from)}${r.to!==r.from?' to '+esc(r.to):''} · ${r.days} day${r.days===1?'':'s'}${r.half?' (half)':''}<div class="k">${esc(r.reason)}</div>`,r.status,[r.mgrBy&&('Manager: '+esc(r.mgrBy)),r.hrBy&&('HR: '+esc(r.hrBy))].filter(Boolean).join(' · ')+(r.mgrNote?' · Manager note: '+esc(r.mgrNote):'')+(r.hrNote?' · HR note: '+esc(r.hrNote):''))));
+  C.forEach(r=>out.push(row('CORR',r.corrId,`<b>Correction</b> ${esc(r.date)} → ${esc(r.type==='HALF'?'half day':'present')}<div class="k">${esc(r.reason)}</div>`,r.status,'')));
+  h+=out.length?out.join(''):'<div class="k" style="padding:8px 0">No requests yet.</div>';
+  h+='</div>';
+  $('body').innerHTML=h;
+}
+async function act(fn){if(busy)return;busy=true;say('Sending…');try{const d=await fn();if(!d.ok){say('⚠️ '+(d.error||'Not done'),'err');busy=false;return;}say('✓ '+(d.message||'Done'),'ok');busy=false;form={};await load(true);}catch(e){say('⚠️ No connection - please try again','err');busy=false;}}
+document.addEventListener('click',e=>{
+  const t=e.target.closest('[data-x]');if(!t)return;const x=t.dataset.x,v=t.dataset.v;
+  if(x==='corr'){form={corr:v};render();$('c_reason')&&$('c_reason').focus();}
+  else if(x==='corrno'){form={};render();}
+  else if(x==='corrsend'){act(()=>post({action:'selfCorrSave',empId:ID,pin:PIN,type:'PRESENT',date:form.corr,reason:$('c_reason').value.trim()}));}
+  else if(x==='leave'){act(()=>post({action:'selfLeaveSave',empId:ID,pin:PIN,code:$('f_code').value,from:$('f_from').value,to:$('f_to').value||$('f_from').value,half:!!($('f_half')&&$('f_half').checked),reason:$('f_reason').value.trim()}));}
+  else if(x==='cancelask'){form={cancel:v};render();}
+  else if(x==='cancelgo'){const p=v.split('|');act(()=>post({action:'selfCancel',empId:ID,pin:PIN,kind:p[0],id:p[1],note:($('x_note')||{value:''}).value.trim()}));}
+});
+try{const q=new URLSearchParams(location.search).get('id');if(q){$('lid').value=q.toUpperCase();$('lpin').focus();}}catch(e){}
+$('go').addEventListener('click',login);$('out').addEventListener('click',logout);$('per').addEventListener('change',()=>{form={};load();});
+$('lpin').addEventListener('keydown',e=>{if(e.key==='Enter')login();});
+async function checkAppVersion(){
+  try{const r=await fetch(SCRIPT_URL+'?action=version&t='+Date.now());const d=await r.json();let b=$('ver');
+    if(d&&d.version&&d.version!==EXPECTED_APP_VERSION){if(!b){b=document.createElement('div');b.id='ver';document.body.insertBefore(b,document.body.firstChild.nextSibling);}
+      b.innerHTML='⚠️ Software update pending — this page expects <b>'+EXPECTED_APP_VERSION+'</b> but the server is <b>'+esc(d.version)+'</b>. You can keep working; tell your admin.';}
+    else if(b)b.remove();}catch(e){}
+}
+setTimeout(checkAppVersion,2500);
+</script>
+</body>
+</html>

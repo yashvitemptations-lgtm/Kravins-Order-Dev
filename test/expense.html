@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#050a14">
+<title>My Expenses · Kravins</title>
+<style>
+:root{--bg:#050a14;--s1:#0a1222;--s2:#0f1a2e;--s3:#152238;--bdr:#1e3152;--acc:#3b82f6;--grn:#22c55e;--ylw:#eab308;--red:#ef4444;--txt:#f1f5f9;--mut:#7c8aa5;--f:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{font-family:var(--f);background:var(--bg);color:var(--txt);min-height:100vh;padding:0 0 40px}
+.wrap{max-width:560px;margin:0 auto;padding:0 14px}
+.dev{background:#b91c1c;color:#fff;text-align:center;font:800 11px var(--f);padding:4px;letter-spacing:.5px}
+.hdr{padding:14px 0 10px;display:flex;align-items:center;gap:10px;justify-content:space-between}
+.hdr h1{font-size:18px;font-weight:800}.hdr .sub{font-size:11px;color:var(--mut)}
+.card{background:var(--s2);border:1px solid var(--bdr);border-radius:14px;padding:12px 14px;margin-bottom:10px}
+.k{font-size:11px;color:var(--mut)}.v{font-size:20px;font-weight:900;margin-top:2px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}
+.grid .card{margin:0;padding:9px 10px}
+input,select,textarea,button{font:inherit}
+input,select,textarea{width:100%;background:var(--s3);border:1px solid var(--bdr);color:var(--txt);border-radius:10px;padding:10px 11px;font-size:15px;margin-bottom:8px}
+label{display:block;font-size:11px;color:var(--mut);margin:2px 0 3px}
+.btn{background:var(--acc);color:#fff;border:0;border-radius:10px;padding:11px 16px;font-weight:800;font-size:14px;cursor:pointer;width:100%}
+.btn.sm{width:auto;padding:6px 11px;font-size:12px}.btn.g{background:var(--s3);color:var(--txt)}.btn.r{background:#7f1d1d}
+.btn[disabled]{opacity:.5}
+.err{color:#fca5a5;font-size:13px;margin:6px 0}.ok{color:#86efac;font-size:13px;margin:6px 0}
+h3{font-size:13px;margin:10px 0 8px;color:#cbd5e1}
+.chip{display:inline-block;white-space:nowrap;align-self:flex-start;font-size:10px;font-weight:800;padding:2px 8px;border-radius:8px;border:1px solid var(--bdr)}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ent{padding:9px 0;border-bottom:1px solid var(--bdr)}
+.ent:last-child{border-bottom:0}
+.top{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+.amt{font-weight:800;white-space:nowrap}
+.cut{color:#fca5a5}
+#ver{background:#92400e;color:#fff;text-align:center;font:700 12px var(--f);padding:6px 10px}
+a{color:#93c5fd}
+.line{border-top:1px dashed #334155;margin-top:10px;padding-top:4px}.line:first-of-type{border-top:0;margin-top:0}
+</style>
+<script src="ui-extras.js"></script>
+</head>
+<body>
+<div class="dev">LOAD-TEST VERSION — test data only — not the live app</div>
+<div class="wrap">
+<div id="login" style="padding-top:40px;max-width:360px;margin:0 auto">
+  <h1 style="font-size:20px;margin-bottom:4px">My Expenses</h1>
+  <div class="k" style="margin-bottom:16px">Log in with your own ID and PIN (the same ones you use for your own console).</div>
+  <input id="lid" placeholder="Your ID (e.g. SMABD1 or E003)" autocapitalize="characters" autocomplete="off">
+  <input id="lpin" type="password" inputmode="numeric" placeholder="PIN" autocomplete="off">
+  <button class="btn" id="go">Log in</button>
+  <div id="lerr" class="err"></div>
+</div>
+<div id="app" style="display:none">
+  <div class="hdr"><div><h1 id="who">…</h1><div class="sub" id="sub"></div></div><button class="btn sm g" id="out">Log out</button></div>
+  <div style="display:flex;gap:8px;align-items:center;margin-bottom:10px"><div class="k">Month</div><input id="per" type="month" style="width:auto;margin:0;padding:7px 10px"><div class="k" id="asof" style="margin-left:auto"></div></div>
+  <div id="msg" class="k" style="margin-bottom:8px"></div>
+  <div id="body"></div>
+</div>
+</div>
+<script>
+const SCRIPT_URL='https://script.google.com/macros/s/AKfycbyjzuGyaRxJERil_9v3IlyytgYp1aoatMJiA-JMpFE1G3mCEcLxm1EHkiOTzUdej0v4/exec';
+const EXPECTED_APP_VERSION='2026.12.30-dev19';
+let ID='',PIN='',busy=false,M=null,form={},pics={};
+const $=i=>document.getElementById(i);
+const esc=x=>String(x==null?'':x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const money=n=>'₹'+(Number(n)||0).toLocaleString('en-IN',{maximumFractionDigits:2});
+const STX={DRAFT:['Not sent','#7c8aa5'],SUBMITTED:['Waiting: manager','#eab308'],RETURNED:['Returned to you','#f97316'],REJECTED:['Rejected','#ef4444'],MGR_APPROVED:['Waiting: accounts','#eab308'],VERIFIED:['Approved - to be paid','#22c55e'],PAID:['Paid','#22c55e']};
+async function post(b){const r=await fetch(SCRIPT_URL,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(b)});return r.json();}
+function say(t,cls){const m=$('msg');m.className=cls||'k';m.textContent=t||'';}
+async function login(){
+  const id=$('lid').value.trim().toUpperCase(),pin=$('lpin').value.trim(),e=$('lerr');e.textContent='';
+  if(!id||!pin){e.textContent='Enter your ID and PIN';return;}
+  e.textContent='Checking…';
+  try{const d=await post({action:'selfLogin',empId:id,pin});
+    if(!d.ok){e.textContent=d.error||'Could not log in';return;}
+    ID=id;PIN=pin;$('lpin').value='';e.textContent='';$('login').style.display='none';$('app').style.display='block';
+    $('who').textContent=d.name;$('sub').textContent=d.empId;
+    $('per').value='';load();
+  }catch(x){e.textContent='No connection - please try again';}
+}
+function logout(){ID='';PIN='';M=null;form={};pics={};$('app').style.display='none';$('login').style.display='block';$('body').innerHTML='';}
+async function load(keepMsg){
+  if(busy)return;busy=true;if(!keepMsg)say('Loading… (this can take a few seconds)');
+  try{const d=await post({action:'selfExpMonth',empId:ID,pin:PIN,month:$('per').value});
+    if(!d.ok){say('⚠️ '+(d.error||'Could not load'),'err');busy=false;return;}
+    M=d;$('per').value=d.month;if(!keepMsg)say('');$('asof').textContent='Updated '+new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'});render();
+  }catch(x){say('⚠️ No connection - change the month to retry','err');}
+  busy=false;
+}
+const catOf=c=>(M.categories.find(x=>x.code===c)||{});
+const todayIST=()=>new Date(Date.now()+330*60000).toISOString().slice(0,10);
+function blankLine(){return {category:(M.categories[0]||{}).code||''};}
+function lineFields(f,i){
+  const cat=f.category||(M.categories[0]||{}).code,c=catOf(cat),k=c.kind;
+  let h=`<div class="line"><div class="row2"><div><label>Type</label><select id="l_cat${i}" data-x="catchg" data-i="${i}">${M.categories.map(x=>`<option value="${esc(x.code)}" ${x.code===cat?'selected':''}>${esc(x.name)}</option>`).join('')}</select></div>
+    <div>${k==='KM'?`<label>Kilometres</label><input id="l_qty${i}" type="number" inputmode="decimal" min="0" value="${esc(f.qty||'')}">`:(k==='ACTUAL'||k==='OTHER')?`<label>Amount you spent (₹)</label><input id="l_amt${i}" type="number" inputmode="decimal" min="0" value="${esc(f.amount!=null?f.amount:(f.claimed||''))}">`:'<label>&nbsp;</label><div class="k" style="padding:10px 0">Amount is worked out from your rates</div>'}</div></div>`;
+  if(k==='DA'||k==='ACTUAL')h+=`<label>City</label><input id="l_city${i}" list="cities" placeholder="City" value="${esc(f.city||'')}">`;
+  if(k==='KM')h+=`<label>Vehicle</label><select id="l_veh${i}">${M.vehicles.map(x=>`<option ${x===f.vehicle?'selected':''}>${esc(x)}</option>`).join('')}</select>`;
+  if(k==='ACTUAL'||k==='OTHER')h+=`<div class="row2"><div><label>Bill number${c.billRequired?' (needed)':''}</label><input id="l_bno${i}" value="${esc(f.billNo||'')}"></div><div><label>Bill photo</label><input id="l_pic${i}" data-i="${i}" type="file" accept="image/*" capture="environment" style="padding:7px"></div></div>
+    ${pics[i]?`<div class="k">📎 Photo chosen: ${esc(pics[i].name||'photo')}</div>`:f.billLink?`<div class="k">📎 A photo is already attached (<a href="${esc(f.billLink)}" target="_blank" rel="noopener">view</a>). Choose a new one to replace it.</div>`:''}`;
+  h+=`<label>Remarks (optional)</label><input id="l_rem${i}" value="${esc(f.remarks||'')}" maxlength="300">`;
+  if(!form.editId&&form.lines.length>1)h+=`<button class="btn sm g" style="margin-top:8px" data-x="rmline" data-v="${i}">Remove this expense</button>`;
+  return h+'</div>';
+}
+function entryForm(){
+  if(!form.lines){form.lines=[blankLine()];}
+  const today=todayIST(),mx=today<M.to?today:M.to,edit=!!form.editId;
+  const d=form.date||(today>=M.from&&today<=M.to?today:M.from);
+  let h=`<h3>${edit?'Change expense':'Add expenses'}</h3><div class="card"><label>Date</label><input id="e_date" type="date" value="${esc(d)}" min="${esc(M.from)}" max="${esc(mx)}">
+    <datalist id="cities">${M.cities.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>`;
+  h+=form.lines.map((f,i)=>lineFields(f,i)).join('');
+  if(!edit)h+=`<button class="btn g" style="margin-top:8px" data-x="addline">+ Add another expense for this day</button>`;
+  h+=`<button class="btn" style="margin-top:8px" data-x="saveent">${edit?'Save changes':'Save '+(form.lines.length>1?form.lines.length+' expenses':'expense')}</button>${edit?'<button class="btn g" style="margin-top:6px" data-x="cancelent">Cancel</button>':''}</div>`;
+  return h;
+}
+function entRow(e){
+  return `<div class="ent"><div class="top"><div><b>${esc(e.date.slice(8))}</b> · ${esc((catOf(e.category).name)||e.category)}${e.city?' · '+esc(e.city):''}${e.qty?' · '+esc(e.qty)+' km '+esc(e.vehicle):''}
+    ${e.billNo?`<div class="k">Bill ${esc(e.billNo)}${e.billLink?` · <a href="${esc(e.billLink)}" target="_blank" rel="noopener">photo</a>`:''}</div>`:''}${e.remarks?`<div class="k">${esc(e.remarks)}</div>`:''}</div>
+    <div class="amt">${money(e.allowed)}${e.claimed>e.allowed?`<div class="k cut">of ${money(e.claimed)}</div>`:''}</div></div>
+    ${e.basis?`<div class="k">${esc(e.basis)}</div>`:''}${(e.flags||[]).includes('NO_RATE')?'<div class="err">No rate for this entry in your policy - ask HR.</div>':''}
+    ${e.editable&&catOf(e.category).kind!=='FIXED'?`<div style="margin-top:6px;display:flex;gap:6px"><button class="btn sm g" data-x="editent" data-v="${esc(e.entryId)}">Change</button>${form.ask==='del:'+e.entryId?`<button class="btn sm r" data-x="delgo" data-v="${esc(e.entryId)}">Yes, delete</button><button class="btn sm g" data-x="askno">No</button>`:`<button class="btn sm r" data-x="delent" data-v="${esc(e.entryId)}">Delete</button>`}</div>`:''}</div>`;
+}
+function claimCard(c){
+  const sx=STX[c.status]||[c.status,'#7c8aa5'];
+  return `<div class="card"><div class="top"><div><b>Claim ${esc(c.claimId)}</b><div class="k">${money(c.claimed)} claimed · ${money(c.allowed)} allowed</div></div><span class="chip" style="color:${sx[1]};border-color:${sx[1]}">${esc(sx[0])}</span></div>
+    ${c.status==='RETURNED'&&c.mgrNote?`<div class="err">Returned: ${esc(c.mgrNote)}</div>`:''}${c.status==='REJECTED'&&c.mgrNote?`<div class="err">Rejected: ${esc(c.mgrNote)}</div>`:''}
+    ${['MGR_APPROVED','VERIFIED','PAID'].includes(c.status)?`<div style="margin-top:6px">Approved <b>${money(c.approved)}</b>${c.advanceAdj?` − advance ${money(c.advanceAdj)}`:''} = <b>${money(c.net)}</b> to you</div>`:''}
+    ${c.status==='VERIFIED'?`<div class="k">${c.channel==='PAYROLL'?'Will be paid with your salary, as a separate line.':'Accounts will pay it separately.'}</div>`:''}
+    ${c.payDue&&c.status!=='PAID'&&c.status!=='REJECTED'?`<div class="k">To be paid by ${esc(c.payDue)}</div>`:''}${c.status==='PAID'?`<div class="ok">Paid ${esc(c.payDate||'')} · ${esc(c.payRef||'')}</div>`:''}
+    ${c.status==='SUBMITTED'?`<div style="margin-top:8px"><button class="btn sm g" data-x="withdraw" data-v="${esc(c.claimId)}">Withdraw to change</button></div>`:''}</div>`;
+}
+function render(){
+  const t=M.totals;
+  if(M.noPolicy){$('body').innerHTML='<div class="card k">No expense policy applies to you yet - please ask HR.</div>';return;}
+  let h=`<div class="grid"><div class="card"><div class="k">Claimed (month)</div><div class="v">${money(t.claimed)}</div></div><div class="card"><div class="k">Allowed (month)</div><div class="v">${money(t.allowed)}</div></div><div class="card"><div class="k">Advance open</div><div class="v">${money(M.advanceOutstanding)}</div></div></div>`;
+  h+=`<div class="k" style="margin-bottom:8px">Period <b>${esc(M.from)}</b> to <b>${esc(M.to)}</b>${M.payDue?` · claims for this period are paid by <b>${esc(M.payDue)}</b>`:''}</div>`;
+  if(M.claims.length)h+='<h3>Claims for '+esc(M.month)+'</h3>'+M.claims.map(claimCard).join('');
+  if(!M.closed&&M.deadline)h+=`<div class="k" style="margin-bottom:8px">Last day to add or send claims for this month: <b>${esc(M.deadline)}</b>. You can send more than one claim in a month.</div>`;
+  if(M.closed)h+=`<div class="card err">The claim period for ${esc(M.month)} closed on ${esc(M.deadline)} - please ask HR if something is missing.</div>`;
+  if(!M.closed)h+=entryForm();
+  const pend=M.entries.filter(e=>e.editable),sent=M.entries.filter(e=>!e.editable);
+  h+=`<h3>Not sent yet (${pend.length})</h3><div class="card" style="padding:4px 12px">`+(pend.length?pend.map(entRow).join(''):'<div class="k" style="padding:10px 0">Nothing waiting. Entries you add appear here until you send them.</div>')+'</div>';
+  if(!M.closed&&M.canSubmit)h+=form.ask==='submit'?`<div class="card"><div style="margin-bottom:8px">Send ${pend.length} expense${pend.length===1?'':'s'} (${money(M.pendingTotals.allowed)} allowed) as a claim for approval? You cannot change them unless your manager returns the claim or you withdraw it.</div><div class="row2"><button class="btn" data-x="submitgo">Yes, send</button><button class="btn g" data-x="askno">Not yet</button></div></div>`:`<button class="btn" data-x="submit" style="margin-bottom:10px">Send ${pend.length} expense${pend.length===1?'':'s'} for approval</button><div class="k" style="margin-bottom:10px">Your manager approves it first, then Accounts. Fixed monthly allowances are added automatically (once a month).</div>`;
+  if(sent.length)h+=`<h3>Already sent (${sent.length})</h3><div class="card" style="padding:4px 12px">`+sent.map(e=>entRow(e)+`<div class="k" style="margin:-6px 0 6px">In claim ${esc(e.claimId)}</div>`).join('')+'</div>';
+  if(M.history.length)h+=`<h3>My earlier claims</h3><div class="card" style="padding:4px 12px">`+M.history.map(r=>{const s=STX[r.status]||[r.status,'#7c8aa5'];return `<div class="ent"><div class="top"><div><b>${esc(r.month)}</b> <span class="k">${esc(r.claimId)}</span></div><div><span class="chip" style="color:${s[1]};border-color:${s[1]}">${esc(s[0])}</span> <span class="amt">${r.net?money(r.net):''}</span></div></div></div>`;}).join('')+'</div>';
+  $('body').innerHTML=h;
+}
+// copy what is typed in the form into form.lines (so adding/removing a row does not lose it)
+function readForm(){
+  const g=i=>$(i)?$(i).value.trim():'';
+  form.date=g('e_date')||form.date;
+  form.lines=(form.lines||[]).map((f,i)=>Object.assign({},f,{category:g('l_cat'+i)||f.category,city:g('l_city'+i),vehicle:g('l_veh'+i),qty:g('l_qty'+i),amount:g('l_amt'+i),billNo:g('l_bno'+i),remarks:g('l_rem'+i)}));
+}
+function shrink(file){ // photo -> small JPEG, base64
+  return new Promise((ok,no)=>{const r=new FileReader();r.onerror=()=>no(new Error('Could not read the photo'));
+    r.onload=()=>{const im=new Image();im.onerror=()=>no(new Error('This is not a photo'));im.onload=()=>{
+      const mx=1100,s=Math.min(1,mx/Math.max(im.width,im.height)),cv=document.createElement('canvas');cv.width=Math.round(im.width*s);cv.height=Math.round(im.height*s);
+      cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);let q=0.7,u=cv.toDataURL('image/jpeg',q);while(u.length>600000&&q>0.3){q-=0.1;u=cv.toDataURL('image/jpeg',q);}ok(u.split(',')[1]);};im.src=r.result;};r.readAsDataURL(file);});
+}
+async function act(fn){if(busy)return;busy=true;say('Saving…');try{const d=await fn();if(!d.ok){say('⚠️ '+(d.error||'Not done'),'err');busy=false;return;}say('✓ '+(d.message||'Done'),'ok');busy=false;form={};pics={};await load(true);}catch(x){say('⚠️ '+(x.message||'No connection - please try again'),'err');busy=false;}}
+document.addEventListener('change',e=>{
+  const id=e.target.id||'';
+  if(id.indexOf('l_cat')===0){readForm();const i=+e.target.dataset.i;form.lines[i]={category:e.target.value};render();}
+  else if(id.indexOf('l_pic')===0){const i=+e.target.dataset.i;if(e.target.files[0])pics[i]=e.target.files[0];}
+});
+document.addEventListener('click',async e=>{
+  const t=e.target.closest('[data-x]');if(!t||t.tagName==='SELECT')return;const x=t.dataset.x,v=t.dataset.v;
+  if(x==='saveent'){
+    readForm();
+    const lines=form.lines.map(l=>Object.assign({},l)),date=form.date,edit=form.editId;
+    act(async()=>{
+      for(let i=0;i<lines.length;i++){ if(pics[i]){const data=await shrink(pics[i]);const u=await post({action:'selfExpBill',empId:ID,pin:PIN,mime:'image/jpeg',data});if(!u.ok)return u;lines[i].billLink=u.url;} }
+      if(edit)return post(Object.assign({action:'selfExpEntrySave',empId:ID,pin:PIN,entryId:edit,date},lines[0]));
+      return post({action:'selfExpDaySave',empId:ID,pin:PIN,date,lines});});
+  }
+  else if(x==='addline'){readForm();form.lines.push(blankLine());render();}
+  else if(x==='rmline'){readForm();const i=+v;form.lines.splice(i,1);const np={};Object.keys(pics).forEach(k=>{k=+k;if(k<i)np[k]=pics[k];else if(k>i)np[k-1]=pics[k];});pics=np;render();}
+  else if(x==='editent'){const en=M.entries.find(y=>y.entryId===v);form={editId:v,date:en.date,lines:[Object.assign({},en)]};pics={};render();window.scrollTo({top:0,behavior:'smooth'});}
+  else if(x==='cancelent'){form={};pics={};render();}
+  else if(x==='delent'){readForm();form.ask='del:'+v;render();}
+  else if(x==='delgo'){act(()=>post({action:'selfExpEntryDelete',empId:ID,pin:PIN,entryId:v}));}
+  else if(x==='submit'){form.ask='submit';render();}
+  else if(x==='askno'){delete form.ask;render();}
+  else if(x==='submitgo'){act(()=>post({action:'selfExpSubmit',empId:ID,pin:PIN,month:M.month}));}
+  else if(x==='withdraw'){act(()=>post({action:'selfExpWithdraw',empId:ID,pin:PIN,claimId:v}));}
+});
+try{const q=new URLSearchParams(location.search).get('id');if(q){$('lid').value=q.toUpperCase();$('lpin').focus();}}catch(e){}
+$('go').addEventListener('click',login);$('out').addEventListener('click',logout);$('per').addEventListener('change',()=>{form={};pics={};load();});
+$('lpin').addEventListener('keydown',e=>{if(e.key==='Enter')login();});
+async function checkAppVersion(){
+  try{const r=await fetch(SCRIPT_URL+'?action=version&t='+Date.now());const d=await r.json();let b=$('ver');
+    if(d&&d.version&&d.version!==EXPECTED_APP_VERSION){if(!b){b=document.createElement('div');b.id='ver';document.body.insertBefore(b,document.body.firstChild.nextSibling);}
+      b.innerHTML='⚠️ Software update pending — this page expects <b>'+EXPECTED_APP_VERSION+'</b> but the server is <b>'+esc(d.version)+'</b>. You can keep working; tell your admin.';}
+    else if(b)b.remove();}catch(e){}
+}
+setTimeout(checkAppVersion,2500);
+</script>
+</body>
+</html>
