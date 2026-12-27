@@ -3962,13 +3962,29 @@ async function runUploadImport(){
 
 // ═══ ADMIN LOGIN ══════════════════════════════════════════════════════
 const ADMIN_SESSION_KEY = 'kravins_admin_session';
+// The admin PIN is kept for this browser tab only (cleared when the tab closes) and is sent with every request to the server,
+// which checks it on every admin save and before it shows any private details (PINs, bank, ID numbers).
+function adminPinNow(){ try{ return window._apin || sessionStorage.getItem('kravins_apin') || ''; }catch(e){ return window._apin||''; } }
+(function(){
+  const of = window.fetch;
+  window.fetch = function(u, o){
+    try{
+      const p = adminPinNow();
+      if(p && typeof u === 'string' && typeof SCRIPT_URL !== 'undefined' && u.indexOf(SCRIPT_URL) === 0 && u.indexOf('action=verifyPin') < 0){
+        if(!o || !o.method || String(o.method).toUpperCase() === 'GET'){ u += (u.indexOf('?') > 0 ? '&' : '?') + 'apin=' + encodeURIComponent(p); }
+        else if(o.body && typeof o.body === 'string' && o.body.charAt(0) === '{'){ const j = JSON.parse(o.body); j.apin = p; o = Object.assign({}, o, {body:JSON.stringify(j)}); }
+      }
+    }catch(e){}
+    return of.call(this, u, o);
+  };
+})();
 function getAdminSession(){ try{return JSON.parse(sessionStorage.getItem(ADMIN_SESSION_KEY)||'null');}catch(e){return null;} }
 function saveAdminSession(){ try{sessionStorage.setItem(ADMIN_SESSION_KEY,JSON.stringify({ts:Date.now()}));}catch(e){} }
 function clearAdminSession(){ try{sessionStorage.removeItem(ADMIN_SESSION_KEY);}catch(e){} }
 
 document.addEventListener('DOMContentLoaded',()=>{
   const sess = getAdminSession();
-  if(sess){ document.getElementById('adminLogin').style.display='none'; loadAll(); }
+  if(sess && adminPinNow()){ document.getElementById('adminLogin').style.display='none'; loadAll(); }
   else { document.getElementById('adminLogin').style.display='flex'; setTimeout(()=>document.getElementById('adminPinInput').focus(),100); }
 });
 
@@ -3983,6 +3999,7 @@ async function doAdminLogin(){
     const d = await r.json();
     if(d.ok){
       window._apin=pin;
+      try{sessionStorage.setItem('kravins_apin',pin);}catch(e){}
       saveAdminSession();
       document.getElementById('adminLogin').style.display='none';
       loadAll();
@@ -4001,7 +4018,7 @@ async function doAdminLogin(){
 }
 
 function adminLogout(){
-  clearAdminSession();
+  clearAdminSession(); window._apin=''; try{sessionStorage.removeItem('kravins_apin');}catch(e){}
   document.getElementById('adminPinInput').value='';
   document.getElementById('adminLoginErr').style.display='none';
   document.getElementById('adminLoginBtn').disabled=false;
@@ -5252,7 +5269,7 @@ async function loadAudit(){
 
 
 // ═══ VERSION CHECK (non-blocking banner) ═══
-const EXPECTED_APP_VERSION='2026.12.31-dev22';
+const EXPECTED_APP_VERSION='2026.12.31-dev23';
 async function checkAppVersion(){
   try{
     const r=await fetch(SCRIPT_URL+'?action=version&t='+Date.now());const d=await r.json();
