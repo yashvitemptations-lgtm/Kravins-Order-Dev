@@ -2387,6 +2387,7 @@ function closeKpiThenOrder(oid,smId){ closeModal('kpiOv'); setTimeout(()=>openOr
 // NEW: SM MASTER TAB
 // ═══════════════════════════════════════════════════════
 function smSubTab(tab){
+  if(tab==='add') clearFormPane('sm-add-pane');
   document.getElementById('sm-list-pane').style.display = tab==='list' ? '' : 'none';
   document.getElementById('sm-add-pane').style.display  = tab==='add'  ? '' : 'none';
   document.getElementById('smt-list').className = 'stab'+(tab==='list'?' on':'');
@@ -2595,7 +2596,14 @@ async function saveSalesmanMaster(){
 // ═══════════════════════════════════════════════════════
 // NEW: DIST MASTER TAB
 // ═══════════════════════════════════════════════════════
+// Opening the Add/Edit form always starts from a blank form (an old PIN or ID left in a box was saved onto the next distributor/salesman)
+function clearFormPane(paneId){
+  const p=document.getElementById(paneId); if(!p) return;
+  p.querySelectorAll('input,textarea').forEach(e=>{ if(e.type==='checkbox'||e.type==='radio') e.checked=false; else if(!e.readOnly||true) e.value=''; });
+  p.querySelectorAll('select').forEach(e=>{ e.selectedIndex=0; });
+}
 function distSubTab(tab){
+  if(tab==='add') clearFormPane('dist-add-pane');
   document.getElementById('dist-list-pane').style.display = tab==='list' ? '' : 'none';
   document.getElementById('dist-add-pane').style.display  = tab==='add'  ? '' : 'none';
   document.getElementById('dmt-list').className = 'stab'+(tab==='list'?' on':'');
@@ -2711,7 +2719,7 @@ function editDistRec(){
     sv('df-bank',d.bank); sv('df-acc',d.accountNo); sv('df-ifsc',d.ifsc); sv('df-accname',d.accountName);
     sv('df-doc-gst',d.docGst); sv('df-doc-pan',d.docPan); sv('df-doc-addr',d.docAddress);
     sv('df-doc-id',d.docId); sv('df-doc-bank',d.docBank); sv('df-doc-trade',d.docTrade);
-    sv('df-credit',d.creditLimit); sv('df-notes',d.notes);
+    sv('df-credit',d.creditLimit); sv('df-notes',d.notes); sv('df-pin',d.pin||'');
     document.getElementById('df-terms').value=d.terms||'30 Days';
   },100);
 }
@@ -5266,7 +5274,7 @@ async function loadAudit(){
 
 
 // ═══ VERSION CHECK (non-blocking banner) ═══
-const EXPECTED_APP_VERSION='2026.12.31-dev25';
+const EXPECTED_APP_VERSION='2026.12.31-dev26';
 async function checkAppVersion(){
   try{
     const r=await fetch(SCRIPT_URL+'?action=version&t='+Date.now());const d=await r.json();
